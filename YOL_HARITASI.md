@@ -1,0 +1,154 @@
+# Startup Fikir Sistemi — Yol Haritası
+
+Amaç: Her gün internetten (HN, Reddit, Product Hunt...) veri toplayan, 10 startup fikri üretip
+Telegram'dan gönderen ve benim puan/yorumlarıma göre her gün daha iyi fikirler getiren,
+bedava çalışan bir sistem. Yaparken öğreniyorum.
+
+## Mimari (son hali)
+
+```
+[Toplayıcılar] -> [SQLite] -> [Ollama: filtrele + acı noktası çıkar]
+      -> [Exchange API: 30 fikir üret -> puanla -> en iyi 10]
+      -> [Telegram: bana gönder] -> [Benim puan + yorumum]
+      -> [Zevk profili + embedding sıralama] -> ertesi günün prompt'u
+```
+
+- **Lokal (bedava):** Ollama (qwen3.5:4b), nomic-embed-text, SQLite
+- **API (20$ kredi, inference.ai.exchange):** geliştirmede DeepSeek V4.1 Flash (free), üretimde Kimi K3.1 Pro
+- **Donanım:** i7 13. nesil, 32 GB RAM, RTX 4050 (6 GB VRAM)
+
+---
+
+## Aşama 1 — Ollama ile tanışma
+**Öğreneceğim:** Lokal LLM sunucusu, HTTP API, JSON
+
+- [x] ollama.com'dan Windows sürümünü kur
+- [x] `ollama pull qwen3.5:4b` (ad değiştiyse ollama.com/library'ye bak)
+- [ ] `ollama run qwen3.5:4b` ile terminalden konuş, `/bye` ile çık
+- [x] `ollama ps` ile GPU'da çalıştığını kontrol et
+- [x] curl ile API'ye istek at, dönen JSON'da cevabın hangi alanda olduğunu bul:
+  ```
+  curl.exe http://localhost:11434/api/chat -d "{\"model\":\"qwen3.5:4b\",\"stream\":false,\"messages\":[{\"role\":\"user\",\"content\":\"merhaba\"}]}"
+  ```
+- [x] `pip install requests`
+- [x] `ask.py` yaz: soru al, Ollama'ya gönder, cevabı yazdır (iskelet aşağıda)
+- [x] Bonus: `system` mesajı ekle ("Sen bir startup analistisin, kısa cevap ver"), farkı gözlemle
+- [x] Cevapta `<think>` çıkarsa payload'a `"think": False` ekle
+
+```python
+import requests
+
+URL = "http://localhost:11434/api/chat"
+
+def ask(prompt):
+    payload = {
+        # TODO: model, stream ve messages alanlarını curl'deki gibi doldur
+    }
+    r = requests.post(URL, json=payload)
+    data = r.json()
+    # TODO: cevabı JSON'dan çek ve return et
+
+if __name__ == "__main__":
+    print(ask(input("Soru: ")))
+```
+
+**Bitti sayılır:** `python ask.py` çalışıyor ve cevap veriyor. -> `git commit`
+
+---
+
+## Aşama 2 — İlk toplayıcı (Hacker News)
+**Öğreneceğim:** Dış API çağırmak, SQLite, tekrar eden kaydı engellemek
+
+- [ ] HN Algolia API'yi tarayıcıda dene: `https://hn.algolia.com/api/v1/search_by_date?tags=story`
+- [ ] Son 24 saatin postlarını çeken `collectors/hn.py`
+- [ ] `db.py`: `posts` tablosu (id, source, title, text, url, score, created_at)
+- [ ] Aynı post iki kez kaydedilmesin (PRIMARY KEY / INSERT OR IGNORE)
+- [ ] "Ask HN" ve yorumları yüksek olan postlara öncelik ver
+
+**Bitti sayılır:** Script'i iki kez çalıştırınca kayıt sayısı ikiye katlanmıyor.
+
+---
+
+## Aşama 3 — Özetleme ve acı noktası çıkarma (Ollama)
+**Öğreneceğim:** Prompt yazmak, LLM'den yapılandırılmış (JSON) çıktı almak
+
+- [ ] Her post için Ollama'ya sor: "Burada çözülmemiş bir problem / şikayet var mı?"
+- [ ] Cevabı JSON şemasıyla al (Ollama `format` parametresi)
+- [ ] `pain_points` tablosu (post_id, problem, who_has_it, intensity 1-5)
+- [ ] Bozuk JSON gelirse yakala ve tekrar dene
+
+**Bitti sayılır:** 100 posttan anlamlı bir acı noktası listesi çıkıyor.
+
+---
+
+## Aşama 4 — Fikir üretimi (Exchange API)
+**Öğreneceğim:** OpenAI SDK, `.env` ile API key saklamak, iki aşamalı prompt (üret -> eleştir)
+
+- [ ] `pip install openai python-dotenv`
+- [ ] `.env` dosyası: `EXCHANGE_API_KEY=...`, `EXCHANGE_BASE_URL=...` -> `.gitignore`'a ekle!
+- [ ] Geliştirirken DeepSeek V4.1 Flash (free) kullan
+- [ ] En güçlü acı noktalarından 30 fikir üret (JSON: isim, problem, çözüm, hedef kitle, gelir modeli)
+- [ ] İkinci çağrı: fikirleri eleştir ve 1-10 puanla, en iyi 10'u seç
+- [ ] `ideas` tablosu
+- [ ] Bedava sağlayıcı hata verirse ücretli olana geç (fallback)
+
+**Bitti sayılır:** Tek komutla o günün 10 fikri DB'ye yazılıyor.
+
+---
+
+## Aşama 5 — Telegram botu
+**Öğreneceğim:** Bot API, kullanıcıdan veri almak
+
+- [ ] @BotFather'dan bot oluştur, token'ı `.env`'e koy
+- [ ] 10 fikri tek tek mesaj olarak gönder, her mesajın altında 1-5 butonları olsun
+- [ ] Butona basınca puanı `feedback` tablosuna yaz
+- [ ] Mesaja cevap (reply) olarak yazılan yorumu da kaydet
+
+**Bitti sayılır:** Telefondan puan verince DB'de görünüyor.
+
+---
+
+## Aşama 6 — Öğrenme döngüsü
+**Öğreneceğim:** Embedding, cosine similarity (Pattern Recognition dersiyle bağlantılı)
+
+- [x] `ollama pull nomic-embed-text`
+- [ ] Her fikrin embedding'ini hesapla ve sakla
+- [ ] Haftalık "zevk profili": LLM yorumlarımdan "Arda neyi sever/sevmez" metni yazsın
+- [ ] Prompt'a zevk profilini ve en yüksek puanlı 5 fikri ekle
+- [ ] Sıralama: beğendiklerime benzer + eski fikirlere çok benzemeyen (tekrar engeli)
+
+**Bitti sayılır:** 2 hafta sonra ortalama puanlar yükseliyor (grafikle kontrol et).
+
+---
+
+## Aşama 7 — Otomasyon
+**Öğreneceğim:** Zamanlama, loglama, hata yönetimi
+
+- [ ] `run_daily.py`: topla -> özetle -> üret -> gönder
+- [ ] Windows Görev Zamanlayıcı: her gün 04:00 (gerekirse "uyandırma zamanlayıcısı" aç)
+- [ ] Log dosyası + hata olursa Telegram'dan bana uyarı
+- [ ] Ek kaynaklar: Reddit RSS (`r/SaaS/.rss` vb.), Product Hunt RSS, GitHub Trending
+
+**Bitti sayılır:** Bir hafta boyunca bilgisayara dokunmadan her sabah fikir geliyor.
+
+---
+
+## Proje yapısı (hedef)
+```
+startup-fikir-sistemi/
+├── CLAUDE.md
+├── YOL_HARITASI.md
+├── .env            (git'e girmez)
+├── .gitignore
+├── ask.py          (aşama 1)
+├── db.py
+├── collectors/     (hn.py, reddit.py, producthunt.py)
+├── pipeline/       (extract.py, generate.py, rank.py)
+├── bot.py
+└── run_daily.py
+```
+
+## Kurallar
+- Her aşama bitince `git commit`. GitHub'a (ar0da) push.
+- Takılınca önce hata mesajını oku, sonra ipucu iste — direkt çözüm değil.
+- API key'leri asla koda yazma.
