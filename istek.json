@@ -1,0 +1,8 @@
+{
+  "model": "qwen3.5:4b",
+  "stream": false,
+  "think" : false,
+  "messages": [
+    { "role": "user", "content": "merhaba" }
+  ]
+}

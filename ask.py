@@ -9,6 +9,8 @@ MODEL = "qwen3.5:4b"
 
 # System mesajı: modelin "rolünü" belirler, her soruda en başa eklenir.
 SYSTEM = "Sen bir startup analistisin. Türkçe, kısa ve net cevap ver."
+# Deneme: "Sen alaycı bir yatırımcısın, her fikri eleştir" -> cevap tamamen değişti.
+# Aşama 4'te bu rolü "eleştirmen" olarak kullanacağız.
 
 
 def ask(prompt, system=SYSTEM):

@@ -8,7 +8,7 @@ Yol haritası: YOL_HARITASI.md — hangi aşamada olduğumu oradaki checkbox'lar
 - Kodu sen yaz. Ama yazmadan önce o adımda ne yaptığımızı ve neden öyle yaptığımızı kısaca anlat.
 - Yazdıktan sonra önemli kısımları açıkla: veri nereden geliyor, nereye gidiyor, hangi kavram (HTTP, JSON, SQL, embedding...) kullanıldı.
 - Kodu sade ve okunabilir tut, kısa Türkçe yorum satırları ekle.
-- Kurulum / terminal adımlarını (ollama, pip, BotFather vb.) bana yaptır ya da birlikte yapalım ki ne olduğunu göreyim.
+- Adım atlama, tek tek git. Terminal adımlarını (curl, ollama, pip, BotFather vb.) BEN çalıştırırım; sen komutu ver, açıkla, ben çalıştırıp sonucu gösterene kadar bekle. Bu adımları kendin çalıştırma.
 - Her aşama sonunda 2-3 cümlelik "bu aşamada ne öğrendik" özeti ver.
 - Bir aşamayı bitirdiğimde YOL_HARITASI.md'deki ilgili checkbox'ları işaretle ve commit at / commit mesajı öner.
 - Türkçe açıkla, kısa tut.

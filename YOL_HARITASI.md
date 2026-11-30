@@ -24,7 +24,7 @@ bedava çalışan bir sistem. Yaparken öğreniyorum.
 
 - [x] ollama.com'dan Windows sürümünü kur
 - [x] `ollama pull qwen3.5:4b` (ad değiştiyse ollama.com/library'ye bak)
-- [ ] `ollama run qwen3.5:4b` ile terminalden konuş, `/bye` ile çık
+- [x] `ollama run qwen3.5:4b` ile terminalden konuş, `/bye` ile çık
 - [x] `ollama ps` ile GPU'da çalıştığını kontrol et
 - [x] curl ile API'ye istek at, dönen JSON'da cevabın hangi alanda olduğunu bul:
   ```
