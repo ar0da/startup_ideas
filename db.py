@@ -31,6 +31,18 @@ def init_db():
                 collected_at INTEGER             -- biz ne zaman çektik
             )
         """)
+        # Aşama 3: her post için LLM analizi. Problem yoksa da satır yazılır (has_problem=0),
+        # böylece aynı post bir daha analiz edilmez.
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS pain_points (
+                post_id     TEXT PRIMARY KEY REFERENCES posts(id),  -- hangi posttan çıktı
+                has_problem INTEGER,
+                problem     TEXT,
+                who_has_it  TEXT,
+                intensity   INTEGER,            -- 1-5
+                analyzed_at INTEGER
+            )
+        """)
 
 
 def save_posts(posts):
@@ -61,6 +73,42 @@ def top_posts(limit=10):
         return conn.execute("""
             SELECT * FROM posts
             ORDER BY is_ask DESC, num_comments DESC
+            LIMIT ?
+        """, (limit,)).fetchall()
+
+
+def unanalyzed_posts(limit=None):
+    # LEFT JOIN: posts'un hepsini al, pain_points'te eşi olmayanlar (IS NULL) = henüz analiz edilmemiş
+    sql = """
+        SELECT p.* FROM posts p
+        LEFT JOIN pain_points pp ON pp.post_id = p.id
+        WHERE pp.post_id IS NULL
+        ORDER BY p.is_ask DESC, p.num_comments DESC
+    """
+    if limit:
+        sql += f" LIMIT {int(limit)}"
+    with connect() as conn:
+        return conn.execute(sql).fetchall()
+
+
+def save_pain_point(post_id, result):
+    with connect() as conn:
+        conn.execute("""
+            INSERT OR REPLACE INTO pain_points
+                (post_id, has_problem, problem, who_has_it, intensity, analyzed_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (post_id, int(result["has_problem"]), result["problem"],
+              result["who_has_it"], result["intensity"], int(time.time())))
+
+
+def top_pain_points(limit=10):
+    # Problemi olanları şiddete göre sırala; post başlığını da JOIN ile yanına getir
+    with connect() as conn:
+        return conn.execute("""
+            SELECT pp.*, p.title FROM pain_points pp
+            JOIN posts p ON p.id = pp.post_id
+            WHERE pp.has_problem = 1
+            ORDER BY pp.intensity DESC, p.num_comments DESC
             LIMIT ?
         """, (limit,)).fetchall()
 

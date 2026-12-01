@@ -1,0 +1,26 @@
+{
+  "model": "qwen3.5:4b",
+  "stream": false,
+  "think": false,
+  "options": { "temperature": 0 },
+  "format": {
+    "type": "object",
+    "properties": {
+      "has_problem": { "type": "boolean" },
+      "problem":     { "type": "string" },
+      "who_has_it":  { "type": "string" },
+      "intensity":   { "type": "integer", "minimum": 1, "maximum": 5 }
+    },
+    "required": ["has_problem", "problem", "who_has_it", "intensity"]
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": "You analyze Hacker News posts to find unsolved problems or complaints that a startup could solve. Use ONLY information stated in the post, do not invent details. If there is no problem, set has_problem to false.\nFields:\n- problem: one sentence, the pain itself.\n- who_has_it: the people who SUFFER from the problem (e.g. 'open-source maintainers'), NOT who could solve it.\n- intensity: 1 = minor annoyance, 5 = people would pay to fix it."
+    },
+    {
+      "role": "user",
+      "content": "Title: Ask HN: How do independent engineers make a living from open-source work?\nText: I maintain two popular libraries but donations barely cover hosting. Sponsors are inconsistent and companies use my code for free."
+    }
+  ]
+}

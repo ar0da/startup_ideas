@@ -72,10 +72,12 @@ if __name__ == "__main__":
 ## Aşama 3 — Özetleme ve acı noktası çıkarma (Ollama)
 **Öğreneceğim:** Prompt yazmak, LLM'den yapılandırılmış (JSON) çıktı almak
 
-- [ ] Her post için Ollama'ya sor: "Burada çözülmemiş bir problem / şikayet var mı?"
-- [ ] Cevabı JSON şemasıyla al (Ollama `format` parametresi)
-- [ ] `pain_points` tablosu (post_id, problem, who_has_it, intensity 1-5)
-- [ ] Bozuk JSON gelirse yakala ve tekrar dene
+- [x] Her post için Ollama'ya sor: "Burada çözülmemiş bir problem / şikayet var mı?" (`pipeline/extract.py`)
+- [x] Cevabı JSON şemasıyla al (Ollama `format` parametresi) — alan sırası önemli: karar (`has_problem`) en sonda
+- [x] `pain_points` tablosu (post_id, has_problem, problem, who_has_it, intensity 1-5)
+- [x] Bozuk JSON gelirse yakala ve tekrar dene (3 deneme, olmazsa atla)
+
+> Not: HN'de verim düşük (100 postta 8 problem). Şikayetler daha çok Reddit'te -> Reddit toplayıcısı öne çekilebilir.
 
 **Bitti sayılır:** 100 posttan anlamlı bir acı noktası listesi çıkıyor.
 
