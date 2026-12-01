@@ -59,11 +59,11 @@ if __name__ == "__main__":
 ## Aşama 2 — İlk toplayıcı (Hacker News)
 **Öğreneceğim:** Dış API çağırmak, SQLite, tekrar eden kaydı engellemek
 
-- [ ] HN Algolia API'yi tarayıcıda dene: `https://hn.algolia.com/api/v1/search_by_date?tags=story`
-- [ ] Son 24 saatin postlarını çeken `collectors/hn.py`
-- [ ] `db.py`: `posts` tablosu (id, source, title, text, url, score, created_at)
-- [ ] Aynı post iki kez kaydedilmesin (PRIMARY KEY / INSERT OR IGNORE)
-- [ ] "Ask HN" ve yorumları yüksek olan postlara öncelik ver
+- [x] HN Algolia API'yi tarayıcıda dene: `https://hn.algolia.com/api/v1/search_by_date?tags=story`
+- [x] Son 24 saatin postlarını çeken `collectors/hn.py` (points>=3 filtresi, 1000 sınırı uyarısı)
+- [x] `db.py`: `posts` tablosu (id, source, title, text, url, score, num_comments, is_ask, created_at, collected_at)
+- [x] Aynı post iki kez kaydedilmesin (PRIMARY KEY + upsert: varsa puan/yorum güncellenir)
+- [x] "Ask HN" ve yorumları yüksek olan postlara öncelik ver (`top_posts()` — Aşama 3'te skorla iyileştirilecek)
 
 **Bitti sayılır:** Script'i iki kez çalıştırınca kayıt sayısı ikiye katlanmıyor.
 
