@@ -82,9 +82,9 @@ def analyze(post):
     return None   # 3 denemede de olmadı -> bu postu atla
 
 
-def main(limit=None):
+def main(limit=None, source=None):
     db.init_db()
-    posts = db.unanalyzed_posts(limit)
+    posts = db.unanalyzed_posts(limit, source)
     print(f"{len(posts)} post analiz edilecek.\n")
 
     found = 0
@@ -106,11 +106,17 @@ def main(limit=None):
 if __name__ == "__main__":
     # python -m pipeline.extract 10          -> sadece 10 post işle
     # python -m pipeline.extract 10 --reset  -> önce eski analizleri sil (prompt denerken)
+    # python -m pipeline.extract 100 --source reddit -> sadece Reddit postları
     args = sys.argv[1:]
+    source = None
+    if "--source" in args:
+        i = args.index("--source")
+        source = args[i + 1]
+        del args[i:i + 2]
     if "--reset" in args:
         db.init_db()
         with db.connect() as conn:
             conn.execute("DELETE FROM pain_points")
         print("Eski analizler silindi.")
         args.remove("--reset")
-    main(int(args[0]) if args else None)
+    main(int(args[0]) if args else None, source)

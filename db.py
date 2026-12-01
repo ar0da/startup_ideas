@@ -77,18 +77,19 @@ def top_posts(limit=10):
         """, (limit,)).fetchall()
 
 
-def unanalyzed_posts(limit=None):
+def unanalyzed_posts(limit=None, source=None):
     # LEFT JOIN: posts'un hepsini al, pain_points'te eşi olmayanlar (IS NULL) = henüz analiz edilmemiş
+    # source verilirse (ör. "reddit") sadece o kaynağın postları: LIKE 'reddit%' -> reddit/SaaS, reddit/sysadmin...
     sql = """
         SELECT p.* FROM posts p
         LEFT JOIN pain_points pp ON pp.post_id = p.id
-        WHERE pp.post_id IS NULL
+        WHERE pp.post_id IS NULL AND p.source LIKE ?
         ORDER BY p.is_ask DESC, p.num_comments DESC
     """
     if limit:
         sql += f" LIMIT {int(limit)}"
     with connect() as conn:
-        return conn.execute(sql).fetchall()
+        return conn.execute(sql, ((source or "") + "%",)).fetchall()
 
 
 def save_pain_point(post_id, result):
@@ -114,11 +115,13 @@ def top_pain_points(limit=10):
 
 
 if __name__ == "__main__":
-    from collectors.hn import fetch_posts
+    from collectors import hn, reddit
 
     init_db()
     before = count_posts()
-    save_posts(fetch_posts())
+    # Her toplayıcı aynı formatta liste döndürüyor -> save_posts ikisini de aynı şekilde kaydeder
+    save_posts(hn.fetch_posts())
+    save_posts(reddit.fetch_posts())
     after = count_posts()
     print(f"Önce: {before} kayıt -> Sonra: {after} kayıt (+{after - before} yeni)\n")
 

@@ -77,7 +77,14 @@ if __name__ == "__main__":
 - [x] `pain_points` tablosu (post_id, has_problem, problem, who_has_it, intensity 1-5)
 - [x] Bozuk JSON gelirse yakala ve tekrar dene (3 deneme, olmazsa atla)
 
-> Not: HN'de verim düşük (100 postta 8 problem). Şikayetler daha çok Reddit'te -> Reddit toplayıcısı öne çekilebilir.
+> Not: HN'de verim düşük (110 postta 8 problem = %7). Reddit toplayıcısı öne çekildi: 100 postta 69 problem (%69).
+
+### Ara aşama — Reddit toplayıcısı (Aşama 7'den öne çekildi)
+- [x] reddit.com JSON ve RSS -> giriş yapmamış istekler engelli (403, `reason=lor2`)
+- [x] Resmi API -> yeni uygulama açılamıyor ("max clients reached", onaya bağlı)
+- [x] `collectors/reddit.py`: Arctic Shift arşivi (anahtarsız), sayfalama + retry, silinmiş postları atla
+- [x] `extract.py --source reddit` ile kaynak bazında analiz
+- Bilinen sorunlar: intensity hep 4-5 (küçük model ölçeği kullanamıyor), reklam postları sızıyor -> Aşama 4'te eleştirmen adımı
 
 **Bitti sayılır:** 100 posttan anlamlı bir acı noktası listesi çıkıyor.
 
