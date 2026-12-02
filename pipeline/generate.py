@@ -18,6 +18,7 @@ from dotenv import load_dotenv
 from openai import OpenAI, OpenAIError
 
 import db
+from collectors import reddit
 from pipeline.cluster import build_clusters, cosine
 from pipeline.extract import clean
 
@@ -172,7 +173,9 @@ def main():
     profile = load_profile()
     print(f"Kurucu profili: {'VAR -> eleştirmen fit puanı verecek' if profile else 'yok'}")
     # Sadece "tool" türü: skill (öğrenince çözülür) ve bug (geçici) fikir üretimine girmez
-    clusters = select_diverse(build_clusters(types=("tool",)), N_CLUSTERS)
+    # Sadece b2b hattı (HN + iş subreddit'leri). App hattı veri topluyor ama henüz üretime girmiyor.
+    sources = ["hn"] + ["reddit/" + s for s in reddit.TRACKS["b2b"]]
+    clusters = select_diverse(build_clusters(types=("tool",), sources=sources), N_CLUSTERS)
     print(f"Birbirinden farklı en güçlü {len(clusters)} küme kullanılacak.\n")
 
     # 1) ÜRET: her küme için ayrı çağrı -> model tek bir probleme odaklansın

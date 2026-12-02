@@ -36,7 +36,7 @@ def mean(vectors):
     return [sum(col) / n for col in zip(*vectors)]
 
 
-def load_points(types=None):
+def load_points(types=None, sources=None):
     """Acı noktalarını yükle; embedding'i eksik olanları hesaplayıp önbelleğe yaz.
     types verilirse (ör. ("tool",)) sadece o türdeki acı noktaları (classify.py)."""
     sql = """
@@ -51,6 +51,9 @@ def load_points(types=None):
     if types:
         sql += f" AND pp.pain_type IN ({','.join('?' * len(types))})"   # IN (?, ?) yer tutucuları
         params = list(types)
+    if sources:   # sadece bu kaynaklar (ör. app subreddit'leri şimdilik fikir üretimine girmesin)
+        sql += f" AND p.source IN ({','.join('?' * len(sources))})"
+        params += list(sources)
     with db.connect() as conn:
         rows = conn.execute(sql, params).fetchall()
 
@@ -103,11 +106,11 @@ def cluster(points, threshold):
     return clusters
 
 
-def build_clusters(threshold=0.80, types=None):
+def build_clusters(threshold=0.80, types=None, sources=None):
     """Başka dosyalar (generate.py) bunu çağırır: sıralanmış küme listesi döndürür."""
     db.init_db()
     db.migrate()
-    points = load_points(types)
+    points = load_points(types, sources)
     clusters = cluster(points, threshold)
 
     # Güç sıralaması: önce kaç post, sonra kaç FARKLI kaynak (aynı derdi farklı topluluklar yaşıyorsa daha güçlü)
