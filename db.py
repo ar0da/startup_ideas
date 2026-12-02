@@ -92,6 +92,11 @@ def migrate():
         if "tg_message_id" not in cols:
             conn.execute("ALTER TABLE ideas ADD COLUMN tg_message_id INTEGER")
             print("Migration: ideas.tg_message_id eklendi")
+        pp_cols = [r["name"] for r in conn.execute("PRAGMA table_info(pain_points)")]
+        if "pain_type" not in pp_cols:
+            # Şikayet türü: tool (ürün fırsatı) / skill (öğrenince çözülür) / bug (geçici) / other
+            conn.execute("ALTER TABLE pain_points ADD COLUMN pain_type TEXT")
+            print("Migration: pain_points.pain_type eklendi")
         if "s_fit" not in cols:
             # Aşama 6: kurucu profiline uygunluk (1-5). Profil yoksa NULL kalır.
             conn.execute("ALTER TABLE ideas ADD COLUMN s_fit INTEGER")

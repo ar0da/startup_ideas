@@ -66,6 +66,9 @@ CRITIC = """You are a harsh, experienced early-stage investor. Score each startu
 - problem: Is the pain real, frequent and lasting? Consider how many people reported it.
   (1 = one-off bug or imagined, 5 = many people, daily pain)
 - pay: Will this niche PAY for it? (1 = nobody pays, 5 = clear budget exists)
+  DIY RULE: if customers could solve it themselves with a template, a guide, a free tool or one
+  weekend of learning (e.g. "launch checklist", "pricing advice", "outreach coaching"), pay <= 2.
+  They would learn once and never pay again.
 - edge: Is it truly different from the named competitor? (1 = generic copy, 5 = competitor
   clearly can't serve this niche)
 - build: Can ONE developer launch it in 1-2 months and reach the first customers as described?
@@ -168,7 +171,8 @@ def main():
     db.migrate()   # s_fit sütunu yoksa ekle
     profile = load_profile()
     print(f"Kurucu profili: {'VAR -> eleştirmen fit puanı verecek' if profile else 'yok'}")
-    clusters = select_diverse(build_clusters(), N_CLUSTERS)
+    # Sadece "tool" türü: skill (öğrenince çözülür) ve bug (geçici) fikir üretimine girmez
+    clusters = select_diverse(build_clusters(types=("tool",)), N_CLUSTERS)
     print(f"Birbirinden farklı en güçlü {len(clusters)} küme kullanılacak.\n")
 
     # 1) ÜRET: her küme için ayrı çağrı -> model tek bir probleme odaklansın

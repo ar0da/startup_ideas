@@ -63,6 +63,11 @@ def extract_all():
     extract.main()   # limit yok: analiz edilmemiş tüm postlar
 
 
+def classify_all():
+    from pipeline import classify
+    classify.main()   # yeni acı noktalarının türü: tool / skill / bug / other
+
+
 def embed_all():
     from pipeline import cluster
     cluster.load_points()   # embedding'i eksik olanları hesaplar ve önbelleğe yazar
@@ -77,6 +82,7 @@ if __name__ == "__main__":
     results = [
         step("Toplama", collect),
         step("Acı noktası çıkarma", extract_all),
+        step("Tür sınıflandırma", classify_all),
         step("Embedding", embed_all),
     ]
     ok = all(results)

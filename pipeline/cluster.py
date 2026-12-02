@@ -36,17 +36,23 @@ def mean(vectors):
     return [sum(col) / n for col in zip(*vectors)]
 
 
-def load_points():
-    """Acı noktalarını yükle; embedding'i eksik olanları hesaplayıp önbelleğe yaz."""
+def load_points(types=None):
+    """Acı noktalarını yükle; embedding'i eksik olanları hesaplayıp önbelleğe yaz.
+    types verilirse (ör. ("tool",)) sadece o türdeki acı noktaları (classify.py)."""
+    sql = """
+        SELECT pp.post_id, pp.problem, pp.who_has_it, pp.intensity, p.source, p.title,
+               p.text, p.url, e.vector
+        FROM pain_points pp
+        JOIN posts p ON p.id = pp.post_id
+        LEFT JOIN pain_embeddings e ON e.post_id = pp.post_id   -- yoksa vector = NULL
+        WHERE pp.has_problem = 1
+    """
+    params = []
+    if types:
+        sql += f" AND pp.pain_type IN ({','.join('?' * len(types))})"   # IN (?, ?) yer tutucuları
+        params = list(types)
     with db.connect() as conn:
-        rows = conn.execute("""
-            SELECT pp.post_id, pp.problem, pp.who_has_it, pp.intensity, p.source, p.title,
-                   p.text, p.url, e.vector
-            FROM pain_points pp
-            JOIN posts p ON p.id = pp.post_id
-            LEFT JOIN pain_embeddings e ON e.post_id = pp.post_id   -- yoksa vector = NULL
-            WHERE pp.has_problem = 1
-        """).fetchall()
+        rows = conn.execute(sql, params).fetchall()
 
     # Crosspost: aynı kişi aynı metni birden fazla subreddit'e atmış -> tek say
     seen, points = set(), []
@@ -97,10 +103,11 @@ def cluster(points, threshold):
     return clusters
 
 
-def build_clusters(threshold=0.80):
+def build_clusters(threshold=0.80, types=None):
     """Başka dosyalar (generate.py) bunu çağırır: sıralanmış küme listesi döndürür."""
     db.init_db()
-    points = load_points()
+    db.migrate()
+    points = load_points(types)
     clusters = cluster(points, threshold)
 
     # Güç sıralaması: önce kaç post, sonra kaç FARKLI kaynak (aynı derdi farklı topluluklar yaşıyorsa daha güçlü)
@@ -110,8 +117,8 @@ def build_clusters(threshold=0.80):
     return clusters
 
 
-def main(threshold):
-    clusters = build_clusters(threshold)
+def main(threshold, types=None):
+    clusters = build_clusters(threshold, types)
 
     sizes = [len(c["members"]) for c in clusters]
     print(f"\nEşik {threshold}: {len(clusters)} küme | "
@@ -137,4 +144,8 @@ if __name__ == "__main__":
             conn.execute("DELETE FROM pain_embeddings")
         print("Embedding önbelleği silindi.")
         args.remove("--reembed")
-    main(float(args[0]) if args else 0.80)
+    types = None
+    if "--tool" in args:   # sadece ürün fırsatı olan acı noktaları (generate.py'nin gördüğü)
+        types = ("tool",)
+        args.remove("--tool")
+    main(float(args[0]) if args else 0.80, types)
