@@ -12,9 +12,9 @@ Write-Host "Python: $pythonw`n"
 # Ortak ayarlar:
 #  -WakeToRun          : bilgisayar uykudaysa uyandır
 #  -StartWhenAvailable : saat kaçırıldıysa (bilgisayar kapalıydı) açılınca hemen çalıştır
-#  -ExecutionTimeLimit : takılırsa 2 saat sonra durdur
+#  -ExecutionTimeLimit : takılırsa 4 saat sonra durdur
 $settings = New-ScheduledTaskSettingsSet -WakeToRun -StartWhenAvailable `
-            -ExecutionTimeLimit (New-TimeSpan -Hours 2) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+            -ExecutionTimeLimit (New-TimeSpan -Hours 4) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 
 # 1) Her gece 04:00: topla -> extract -> sınıflandır -> embedding
 Register-ScheduledTask -Force -TaskName "StartupFikir-Gunluk" `

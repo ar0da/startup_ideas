@@ -11,18 +11,37 @@ import requests
 
 # İnsanların işleriyle ilgili dert anlattığı subreddit'ler (istediğin gibi değiştir)
 # (r/freelance çıkarıldı: postların hepsi moderatörce silinmiş "[removed]" geliyordu)
-# (r/restaurateur denendi: günde ~1 post, eklenmedi)
+# (denendi, günde ~0-2 post: restaurateur, lawyers, RealEstateInvesting, warehouse, logistics,
+#  freelanceWriters, agency, ExperiencedDevs, ethdev, ethereum, web3, NFT, ethstaker...)
+# 3 günlük deneme listesi (2026-12-03): hepsi günde >= ~3 metin postu ölçüldü (check_sub.py).
+# Sonra fikir/tool oranı yüksek olanlar kalır, gerisi atılır.
 TRACKS = {
-    # İş dünyası: kendi iş akışı ve BÜTÇESİ olan insanlar
-    "b2b": ["smallbusiness", "SaaS", "ecommerce", "Entrepreneur", "sysadmin",
-            "Accounting", "Bookkeeping", "Teachers", "sales", "Construction",
-            "realtors", "PropertyManagement", "msp"],
+    # İş dünyası: kendi iş akışı ve BÜTÇESİ olan insanlar (meslekler + kurucular)
+    "b2b": ["smallbusiness", "SaaS", "ecommerce", "Entrepreneur", "sysadmin", "msp",
+            "Accounting", "Bookkeeping", "sales", "realtors", "PropertyManagement", "landlord",
+            "Construction", "HVAC", "electricians", "Plumbing", "Truckers", "supplychain",
+            "Dentistry", "nursing", "physicaltherapy", "pharmacy", "medicine", "Residency",
+            "Insurance", "paralegal", "KitchenConfidential", "Chefit", "restaurantowners",
+            "photography", "videography", "PPC", "SEO", "socialmedia", "recruiting",
+            "humanresources", "ProductManagement", "nonprofit", "etsy", "FulfillmentByAmazon",
+            "shopify", "Teachers", "teaching", "Professors", "GradSchool", "PhD",
+            "devops", "webdev", "LocalLLaMA", "AI_Agents", "ChatGPTPro"],
     # Tüketici / app: günlük hayat dertleri + açık "keşke şöyle bir app olsa" talepleri
-    "app": ["ADHD", "personalfinance", "getdisciplined", "studying", "productivity",
-            "AppIdeas", "SomebodyMakeThis"],
+    "app": ["ADHD", "getdisciplined", "studying", "productivity", "AppIdeas", "SomebodyMakeThis",
+            "personalfinance", "povertyfinance", "budget", "Parenting", "daddit", "beyondthebump",
+            "selfhosted", "homeassistant", "smarthome", "Garmin", "loseit", "languagelearning",
+            "learnprogramming", "cscareerquestions", "jobs", "recruitinghell", "digitalnomad",
+            "travel", "dogs", "cats", "gardening", "HomeImprovement", "DIY", "woodworking",
+            "3Dprinting", "boardgames"],
+    # Kripto: kullanıcı dertleri (cüzdan, borsa, vergi, güvenlik) + trader araçları
+    "crypto": ["CryptoCurrency", "Bitcoin", "solana", "defi", "CryptoMarkets", "BitcoinBeginners",
+               "CryptoHelp", "CryptoTechnology", "Metamask", "ledgerwallet", "Trezor", "Coinbase",
+               "binance", "cryptotax", "Daytrading", "algotrading"],
 }
 SUBREDDITS = [s for subs in TRACKS.values() for s in subs]
-MAX_PER_SUB = 40   # günde subreddit başına en fazla: kalabalık topluluklar kümeleri domine etmesin
+# Günde subreddit başına en fazla: kalabalıklar domine etmesin + gece extract süresi
+# (~3.8 sn/post, 100 subreddit x 20 = en fazla ~2000 post ama çoğu daha az -> ~1-1.5 saat)
+MAX_PER_SUB = 20
 MAX_RETRIES = 3
 MAX_PAGES = 5   # sonsuz döngüye karşı güvenlik: en fazla 500 post / subreddit
 
