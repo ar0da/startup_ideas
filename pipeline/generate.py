@@ -18,7 +18,7 @@ from dotenv import load_dotenv
 from openai import OpenAI, OpenAIError
 
 import db
-from pipeline.cluster import build_clusters
+from pipeline.cluster import build_clusters, cosine
 from pipeline.extract import clean
 
 load_dotenv()
@@ -30,6 +30,8 @@ CRITIC_MODELS = [m for m in [os.getenv("EXCHANGE_CRITIC_MODEL"), os.getenv("EXCH
 
 MAX_RETRIES = 3
 N_CLUSTERS = 5        # en güçlü kaç küme
+MAX_SEED_SIM = 0.76   # seçilen kümelerin çekirdekleri bundan benzerse "kardeş" sayılır, atlanır
+MIN_CLUSTER = 3       # bundan küçük kümeler kanıt sayılmaz
 POSTS_PER_CLUSTER = 8  # her kümeden kaç post alıntısı
 EXCERPT_CHARS = 500    # her posttan kaç karakter
 
@@ -68,10 +70,37 @@ CRITIC = """You are a harsh, experienced early-stage investor. Score each startu
   clearly can't serve this niche)
 - build: Can ONE developer launch it in 1-2 months and reach the first customers as described?
 Penalize ideas whose evidence is weak or that claim demand the evidence doesn't show.
-critique: one sentence in TURKISH naming the BIGGEST weakness.
+critique: one sentence in TURKISH naming the BIGGEST weakness."""
+
+PROFILE_PATH = "KURUCU_PROFILI.md"
+
+
+def load_profile():
+    """Kurucu profilini oku (yoksa None). İlk satır (# başlık, isim içerir) API'ye gönderilmez."""
+    if not os.path.exists(PROFILE_PATH):
+        return None
+    with open(PROFILE_PATH, encoding="utf-8") as f:
+        lines = f.read().splitlines()
+    return "\n".join(l for l in lines if not l.startswith("# ")).strip()
+
+
+def critic_prompt(profile):
+    """Profil varsa 5. kriter (fit) eklenir; yoksa eski 4 kriterli eleştirmen."""
+    if not profile:
+        return CRITIC + """
 
 Return JSON exactly in this shape:
 {"scores": [{"index": 0, "problem": 3, "pay": 2, "edge": 4, "build": 5, "critique": "..."}]}"""
+    return CRITIC + f"""
+- fit: How well does the idea fit THIS founder (skills, access, interests, constraints below)?
+  (1 = needs skills/access/budget the founder clearly lacks, 5 = founder has an unfair advantage)
+  Score fit independently: a great idea can have low fit, a weak idea can have high fit.
+
+FOUNDER PROFILE:
+{profile}
+
+Return JSON exactly in this shape:
+{{"scores": [{{"index": 0, "problem": 3, "pay": 2, "edge": 4, "build": 5, "fit": 3, "critique": "..."}}]}}"""
 
 
 def call_json(models, system, user, required_key, temperature):
@@ -104,6 +133,25 @@ def call_json(models, system, user, required_key, temperature):
     raise RuntimeError("Hiçbir model geçerli cevap veremedi.")
 
 
+def select_diverse(clusters, n):
+    """Büyükten küçüğe gez; çekirdeği seçilmiş bir kümeninkine çok benzeyeni atla.
+    Neden: lider kümeleme aynı konuyu birkaç 'kardeş' kümeye bölebiliyor; körü körüne en büyük 5'i
+    alınca 5 kümenin 4'ü 'kurucular müşteri bulamıyor' çıktı -> 9 fikrin 7'si aynı tema.
+    (Arama motorlarındaki MMR fikri: alakalı AMA birbirine benzemeyen sonuçlar.)"""
+    chosen = []
+    for c in clusters:
+        if len(c["members"]) < MIN_CLUSTER:
+            break   # liste büyüklüğe göre sıralı: buradan sonrası hep daha küçük
+        sims = [cosine(c["center"], s["center"]) for s in chosen]
+        if all(sim < MAX_SEED_SIM for sim in sims):
+            chosen.append(c)
+        else:
+            print(f"   (kardeş küme atlandı, benzerlik {max(sims):.2f}): {c['members'][0]['problem'][:60]}")
+        if len(chosen) == n:
+            break
+    return chosen
+
+
 def cluster_brief(c):
     """Bir kümeyi modele gidecek metne çevir: özet + her postun ham alıntısı."""
     srcs = sorted(c["sources"])
@@ -117,8 +165,11 @@ def cluster_brief(c):
 
 def main():
     db.init_db()
-    clusters = build_clusters()[:N_CLUSTERS]
-    print(f"En güçlü {len(clusters)} küme kullanılacak.\n")
+    db.migrate()   # s_fit sütunu yoksa ekle
+    profile = load_profile()
+    print(f"Kurucu profili: {'VAR -> eleştirmen fit puanı verecek' if profile else 'yok'}")
+    clusters = select_diverse(build_clusters(), N_CLUSTERS)
+    print(f"Birbirinden farklı en güçlü {len(clusters)} küme kullanılacak.\n")
 
     # 1) ÜRET: her küme için ayrı çağrı -> model tek bir probleme odaklansın
     ideas, gen_model = [], None
@@ -148,7 +199,7 @@ def main():
         f"Gelir: {x.get('revenue_model')} | Neden yapmamalı: {x.get('why_not')}"
         for i, x in enumerate(ideas))
     print(f"\n2) Eleştirmen {len(ideas)} fikri puanlıyor...")
-    scores, critic_model = call_json(CRITIC_MODELS, CRITIC, ideas_text, "scores", 0.2)
+    scores, critic_model = call_json(CRITIC_MODELS, critic_prompt(profile), ideas_text, "scores", 0.2)
 
     for s in scores:
         i = int(s.get("index", -1))
@@ -157,6 +208,9 @@ def main():
             x["s_problem"], x["s_pay"] = int(s.get("problem", 0)), int(s.get("pay", 0))
             x["s_edge"], x["s_build"] = int(s.get("edge", 0)), int(s.get("build", 0))
             x["score"] = x["s_problem"] + x["s_pay"] + x["s_edge"] + x["s_build"]
+            if profile:
+                x["s_fit"] = int(s.get("fit", 0))
+                x["score"] += x["s_fit"]   # profil varsa toplam 5-25
             x["critique"] = s.get("critique")
 
     # 3) SIRALA ve kaydet (artık az fikir var -> hepsi "selected")
@@ -166,9 +220,11 @@ def main():
     db.save_ideas(ranked, datetime.date.today().isoformat(), f"{gen_model} + {critic_model}")
 
     print(f"\n{'=' * 70}\nGünün fikirleri (üretici: {gen_model}, eleştirmen: {critic_model})\n")
+    max_score = 25 if profile else 20
     for x in ranked:
-        print(f"({x.get('score')}/20  P{x.get('s_problem')} Ö{x.get('s_pay')} F{x.get('s_edge')} "
-              f"Y{x.get('s_build')})  {x.get('name')}  [{x.get('business_type')}]")
+        fit = f" Uyum{x.get('s_fit')}" if profile else ""
+        print(f"({x.get('score')}/{max_score}  P{x.get('s_problem')} Ö{x.get('s_pay')} F{x.get('s_edge')} "
+              f"Y{x.get('s_build')}{fit})  {x.get('name')}  [{x.get('business_type')}]")
         print(f"   Kanıt   : {x['cluster_size']} post, {x['cluster_sources']} topluluk | güven: {x.get('confidence')}")
         print(f"   Kitle   : {x.get('audience')}")
         print(f"   Problem : {x.get('problem')}")

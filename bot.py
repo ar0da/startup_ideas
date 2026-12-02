@@ -54,7 +54,10 @@ def format_idea(x):
     d = json.loads(x["details"] or "{}")
     lines = [
         f"<b>{e(x['name'])}</b>  ·  {e(x['business_type'])}",
-        f"🤖 {x['score']}/20  (P{x['s_problem']} Ö{x['s_pay']} F{x['s_edge']} Y{x['s_build']})"
+        # s_fit varsa (kurucu profili kullanıldıysa) toplam 25 üzerinden
+        f"🤖 {x['score']}/{25 if x['s_fit'] is not None else 20}  "
+        f"(P{x['s_problem']} Ö{x['s_pay']} F{x['s_edge']} Y{x['s_build']}"
+        f"{' Uyum' + str(x['s_fit']) if x['s_fit'] is not None else ''})"
         f"  ·  📊 {x['cluster_size']} post, {x['cluster_sources']} topluluk  ·  güven: {e(x['confidence'])}",
         "",
         f"👥 <b>Kitle:</b> {e(x['audience'])}",

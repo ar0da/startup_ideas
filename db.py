@@ -92,6 +92,10 @@ def migrate():
         if "tg_message_id" not in cols:
             conn.execute("ALTER TABLE ideas ADD COLUMN tg_message_id INTEGER")
             print("Migration: ideas.tg_message_id eklendi")
+        if "s_fit" not in cols:
+            # Aşama 6: kurucu profiline uygunluk (1-5). Profil yoksa NULL kalır.
+            conn.execute("ALTER TABLE ideas ADD COLUMN s_fit INTEGER")
+            print("Migration: ideas.s_fit eklendi")
 
         # Aşama 5: Telegram'dan gelen puan ve yorumlar (fikir başına tek satır; yeni puan eskisini ezer)
         conn.execute("""
@@ -195,9 +199,9 @@ def save_ideas(ideas, run_date, model):
                 INSERT INTO ideas (run_date, name, business_type, audience, problem, solution,
                                    competitor, edge, mvp, first_customers, revenue_model, pain_ids,
                                    cluster_size, cluster_sources, confidence, details,
-                                   s_problem, s_pay, s_edge, s_build, score, critique,
+                                   s_problem, s_pay, s_edge, s_build, s_fit, score, critique,
                                    selected, model)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (run_date, i.get("name"), i.get("business_type"), i.get("audience"),
                   i.get("problem"), i.get("solution"), i.get("competitor"), i.get("edge"),
                   i.get("mvp"), i.get("first_customers"), i.get("revenue_model"),
@@ -206,7 +210,7 @@ def save_ideas(ideas, run_date, model):
                   json.dumps({k: i.get(k) for k in ("assumptions", "why_not", "evidence_urls")},
                              ensure_ascii=False),   # Türkçe karakterler ş diye kaçmasın
                   i.get("s_problem"), i.get("s_pay"), i.get("s_edge"), i.get("s_build"),
-                  i.get("score"), i.get("critique"), int(i.get("selected", False)), model))
+                  i.get("s_fit"), i.get("score"), i.get("critique"), int(i.get("selected", False)), model))
 
 
 if __name__ == "__main__":
