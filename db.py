@@ -2,6 +2,7 @@
 
 Akış:  toplayıcı (liste of dict) -> save_posts() -> SQL INSERT -> data.db dosyası
 """
+import json
 import sqlite3
 import time
 
@@ -41,6 +42,33 @@ def init_db():
                 who_has_it  TEXT,
                 intensity   INTEGER,            -- 1-5
                 analyzed_at INTEGER
+            )
+        """)
+        # Aşama 4: üretilen fikirler. 30'u da saklanır, en iyi 10'u selected=1 olur.
+        # Kaybedenleri de saklıyoruz: ileride "neden elendi" analizi ve tekrar engeli için.
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS ideas (
+                id            INTEGER PRIMARY KEY AUTOINCREMENT,  -- SQLite numarayı kendisi verir
+                run_date      TEXT,       -- '2026-12-02': hangi günün üretimi
+                name          TEXT,
+                business_type TEXT,       -- SaaS, hizmet, pazar yeri, veri ürünü... (hep "araç" olmasın)
+                audience      TEXT,       -- DAR niş
+                problem       TEXT,
+                solution      TEXT,
+                competitor    TEXT,       -- en güçlü mevcut rakip (isimle)
+                edge          TEXT,       -- rakip bu nişte neden yetersiz / bizi ne ayırıyor
+                mvp           TEXT,       -- ilk hafta ne yapılır
+                first_customers TEXT,     -- ilk 10 müşteri nereden bulunur
+                revenue_model TEXT,
+                pain_ids      TEXT,       -- kaynak acı noktaları, JSON liste: '["rd_abc","hn_123"]'
+                s_problem     INTEGER,    -- eleştirmen alt puanları (1-5)
+                s_pay         INTEGER,
+                s_edge        INTEGER,
+                s_build       INTEGER,
+                score         INTEGER,    -- toplam (4-20), Python hesaplar
+                critique      TEXT,       -- eleştirmenin gerekçesi
+                selected      INTEGER,    -- 1 = günün 10 fikrinden biri
+                model         TEXT        -- hangi modelle üretildi (karşılaştırma için)
             )
         """)
 
@@ -112,6 +140,35 @@ def top_pain_points(limit=10):
             ORDER BY pp.intensity DESC, p.num_comments DESC
             LIMIT ?
         """, (limit,)).fetchall()
+
+
+def recent_pain_points(limit=40):
+    # Fikir üretiminin girdisi: en son analiz edilen, problemi olan acı noktaları
+    with connect() as conn:
+        return conn.execute("""
+            SELECT pp.post_id, pp.problem, pp.who_has_it, pp.intensity, p.source
+            FROM pain_points pp JOIN posts p ON p.id = pp.post_id
+            WHERE pp.has_problem = 1
+            ORDER BY pp.analyzed_at DESC
+            LIMIT ?
+        """, (limit,)).fetchall()
+
+
+def save_ideas(ideas, run_date, model):
+    with connect() as conn:
+        for i in ideas:
+            conn.execute("""
+                INSERT INTO ideas (run_date, name, business_type, audience, problem, solution,
+                                   competitor, edge, mvp, first_customers, revenue_model, pain_ids,
+                                   s_problem, s_pay, s_edge, s_build, score, critique,
+                                   selected, model)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (run_date, i.get("name"), i.get("business_type"), i.get("audience"),
+                  i.get("problem"), i.get("solution"), i.get("competitor"), i.get("edge"),
+                  i.get("mvp"), i.get("first_customers"), i.get("revenue_model"),
+                  json.dumps(i.get("pain_ids", [])),   # liste -> JSON metni
+                  i.get("s_problem"), i.get("s_pay"), i.get("s_edge"), i.get("s_build"),
+                  i.get("score"), i.get("critique"), int(i.get("selected", False)), model))
 
 
 if __name__ == "__main__":

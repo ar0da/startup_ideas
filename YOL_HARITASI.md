@@ -93,13 +93,24 @@ if __name__ == "__main__":
 ## Aşama 4 — Fikir üretimi (Exchange API)
 **Öğreneceğim:** OpenAI SDK, `.env` ile API key saklamak, iki aşamalı prompt (üret -> eleştir)
 
-- [ ] `pip install openai python-dotenv`
-- [ ] `.env` dosyası: `EXCHANGE_API_KEY=...`, `EXCHANGE_BASE_URL=...` -> `.gitignore`'a ekle!
-- [ ] Geliştirirken DeepSeek V4.1 Flash (free) kullan
-- [ ] En güçlü acı noktalarından 30 fikir üret (JSON: isim, problem, çözüm, hedef kitle, gelir modeli)
-- [ ] İkinci çağrı: fikirleri eleştir ve 1-10 puanla, en iyi 10'u seç
-- [ ] `ideas` tablosu
-- [ ] Bedava sağlayıcı hata verirse ücretli olana geç (fallback)
+- [x] `pip install openai python-dotenv` (önce `python -m ensurepip` ile pip onarıldı)
+- [x] `.env` dosyası: `EXCHANGE_API_KEY`, `EXCHANGE_BASE_URL`, `EXCHANGE_MODEL` (`check_api.py` ile test)
+- [x] Geliştirirken `deepseek-v4.1-flash` kullan (üretim adayı: `kimi-k3.1-pro`)
+- [x] Acı noktalarından 30 fikir üret (+ iş türü, dar niş, rakip, fark, MVP, ilk 10 müşteri)
+- [x] İkinci çağrı: eleştirmen 4 alt kriter (problem/ödeme/fark/yapılabilirlik, 1-5), Python toplar ve en iyi 10'u seçer
+- [x] `ideas` tablosu (şema değişti -> DROP + yeniden oluştur)
+- [x] Fallback: `EXCHANGE_FALLBACK_MODEL` (kodu var, henüz test edilmedi)
+
+> Değerlendirme: Prompt iyileştirmesi fikirlerin BİÇİMİNİ düzeltti, KALİTESİNİ değil.
+> Kök neden: tek cümlelik izole acı noktası -> en bariz çözüm -> rekabet yüksek.
+
+### Ara aşama — Kümeleme ve derin üretim (Aşama 6'dan embedding öne çekildi)
+**Öğreneceğim:** Embedding, cosine similarity, kümeleme (clustering)
+
+- [ ] Ollama `nomic-embed-text` ile her acı noktasının embedding'ini al ve sakla
+- [ ] Cosine similarity ile benzer acı noktalarını grupla
+- [ ] Kümeleri boyuta (kaç post, kaç farklı kaynak) göre sırala -> tekrar eden sinyal
+- [ ] En güçlü 5 küme için postların TAM metniyle derin fikir üret (30 yüzeysel yerine 5 derin)
 
 **Bitti sayılır:** Tek komutla o günün 10 fikri DB'ye yazılıyor.
 
