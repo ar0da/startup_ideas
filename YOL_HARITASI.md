@@ -142,6 +142,12 @@ if __name__ == "__main__":
 **Öğreneceğim:** Embedding, cosine similarity (Pattern Recognition dersiyle bağlantılı)
 
 - [x] `ollama pull nomic-embed-text`
+- [x] Kurucu profili -> eleştirmende 5. kriter "fit" (KURUCU_PROFILI.md, gitignore'da; bağımsız puan = halo yok)
+  - Bulgu: fit "yapabilir miyim"i ölçüyor, "sever miyim"i değil (SignalBoard fit 4, benden 1) -> zevk profili ayrıca lazım
+- [x] Çeşitli küme seçimi (MMR): çekirdeği seçilmişe >= 0.76 benzeyen "kardeş" küme atlanır
+- [x] Acı noktası türü (`pipeline/classify.py`): tool / skill / bug / other -> üretime sadece `tool` girer
+  - Ölçüm: r/SaaS %35 tool, %59 skill ("ilk kullanıcı testini yapmıyorlar" = öğrenince çözülür)
+  - Eleştirmene DIY kuralı: şablon/rehber/hafta sonu öğrenmeyle çözülüyorsa pay <= 2
 - [ ] Her fikrin embedding'ini hesapla ve sakla
 - [ ] Haftalık "zevk profili": LLM yorumlarımdan "Arda neyi sever/sevmez" metni yazsın
 - [ ] Prompt'a zevk profilini ve en yüksek puanlı 5 fikri ekle
@@ -158,7 +164,16 @@ if __name__ == "__main__":
   - Kısmen: topla -> extract -> embedding hazır (Tee log, adım bazlı hata izolasyonu). Üret+gönder haftalık/elle.
   - HN filtresi: sadece Ask HN / 10+ yorum (ölçüm: %10 verim vs diğerleri %1.7)
   - Kümeleme leader'a çevrildi: 309 noktada ortalama merkez yine "kara delik" yaptı
-- [ ] Windows Görev Zamanlayıcı: her gün 04:00 (gerekirse "uyandırma zamanlayıcısı" aç)
+- [x] Windows Görev Zamanlayıcı (`setup_tasks.ps1`, pythonw = penceresiz):
+  - StartupFikir-Gunluk 04:00 (topla -> extract -> classify -> embed), WakeToRun + StartWhenAvailable, limit 4 saat
+  - StartupFikir-Fikirler 3 günde bir 09:00 (`run_daily.py ideas`: üret + Telegram)
+  - StartupFikir-Bot: girişte `bot.py listen` (logs/bot.log)
+  - Uyandırma sadece prizdeyken açık (pilde kapalı, bilerek)
+- [x] Kaynaklar 99 subreddit'e çıktı (b2b 51 / app 32 / crypto 16), subreddit başına günde max 20 post
+  - Adaylar `check_sub.py` ile ölçüldü (günde >= ~3 metin postu)
+- [ ] **3 günlük test (2026-12-06):** subreddit karnesi (post sayısı, tool %, kümeye katkı) -> zayıfları at
+- [ ] App ve crypto hatlarına özel eleştirmen kriterleri + `--track` + Telegram etiketi
+- [ ] `data.db` yedeği (OneDrive) — tek kopya bu bilgisayarda
 - [ ] Log dosyası + hata olursa Telegram'dan bana uyarı
 - [ ] Ek kaynaklar: Reddit RSS (`r/SaaS/.rss` vb.), Product Hunt RSS, GitHub Trending
 
