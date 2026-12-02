@@ -44,6 +44,13 @@ def init_db():
                 analyzed_at INTEGER
             )
         """)
+        # Kümeleme: her acı noktasının embedding'i (önbellek: bir kez hesapla, hep kullan)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS pain_embeddings (
+                post_id TEXT PRIMARY KEY REFERENCES pain_points(post_id),
+                vector  TEXT        -- JSON liste: 768 sayı
+            )
+        """)
         # Aşama 4: üretilen fikirler. 30'u da saklanır, en iyi 10'u selected=1 olur.
         # Kaybedenleri de saklıyoruz: ileride "neden elendi" analizi ve tekrar engeli için.
         conn.execute("""

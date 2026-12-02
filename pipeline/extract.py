@@ -104,6 +104,10 @@ def main(limit=None, source=None):
 
 
 if __name__ == "__main__":
+    # Windows konsolu cp1254 kullanıyor; emoji (🚀) gibi karakterlerde print çöküyordu.
+    # Çıktıyı UTF-8'e zorla -> hem çökme biter hem Türkçe karakterler düzgün görünür.
+    sys.stdout.reconfigure(encoding="utf-8")
+
     # python -m pipeline.extract 10          -> sadece 10 post işle
     # python -m pipeline.extract 10 --reset  -> önce eski analizleri sil (prompt denerken)
     # python -m pipeline.extract 100 --source reddit -> sadece Reddit postları

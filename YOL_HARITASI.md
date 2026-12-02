@@ -107,9 +107,12 @@ if __name__ == "__main__":
 ### Ara aşama — Kümeleme ve derin üretim (Aşama 6'dan embedding öne çekildi)
 **Öğreneceğim:** Embedding, cosine similarity, kümeleme (clustering)
 
-- [ ] Ollama `nomic-embed-text` ile her acı noktasının embedding'ini al ve sakla
-- [ ] Cosine similarity ile benzer acı noktalarını grupla
-- [ ] Kümeleri boyuta (kaç post, kaç farklı kaynak) göre sırala -> tekrar eden sinyal
+- [x] Ollama `nomic-embed-text` ile her acı noktasının embedding'ini al ve sakla (`pain_embeddings`, önbellek)
+- [x] Cosine similarity ile benzer acı noktalarını grupla (`pipeline/cluster.py`, açgözlü merkez kümeleme)
+- [x] Kümeleri boyuta (kaç post, kaç farklı kaynak) göre sırala -> tekrar eden sinyal
+  - Kalibrasyon: 0.75 = konu kümeleri ("kara delik"), 0.86 = %80 tekil, **0.80 = problem alanları** ✓
+  - Embedding'e sadece `problem` metni (who_has_it eklenince kitleye göre grupluyordu); crosspost tekrarları elenir
+  - Not: nomic-embed-text Türkçe anlamıyor (TR/EN aynı cümle 0.58 = alakasız seviyesi)
 - [ ] En güçlü 5 küme için postların TAM metniyle derin fikir üret (30 yüzeysel yerine 5 derin)
 
 **Bitti sayılır:** Tek komutla o günün 10 fikri DB'ye yazılıyor.
