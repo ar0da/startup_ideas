@@ -68,6 +68,10 @@ def init_db():
                 first_customers TEXT,     -- ilk 10 müşteri nereden bulunur
                 revenue_model TEXT,
                 pain_ids      TEXT,       -- kaynak acı noktaları, JSON liste: '["rd_abc","hn_123"]'
+                cluster_size  INTEGER,    -- fikrin dayandığı kümede kaç post var (kanıt gücü)
+                cluster_sources INTEGER,  -- kaç FARKLI topluluktan
+                confidence    TEXT,       -- üreticinin güveni: low / medium / high
+                details       TEXT,       -- JSON: varsayımlar+deneyler, neden yapmamalı, kanıt linkleri
                 s_problem     INTEGER,    -- eleştirmen alt puanları (1-5)
                 s_pay         INTEGER,
                 s_edge        INTEGER,
@@ -167,13 +171,17 @@ def save_ideas(ideas, run_date, model):
             conn.execute("""
                 INSERT INTO ideas (run_date, name, business_type, audience, problem, solution,
                                    competitor, edge, mvp, first_customers, revenue_model, pain_ids,
+                                   cluster_size, cluster_sources, confidence, details,
                                    s_problem, s_pay, s_edge, s_build, score, critique,
                                    selected, model)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (run_date, i.get("name"), i.get("business_type"), i.get("audience"),
                   i.get("problem"), i.get("solution"), i.get("competitor"), i.get("edge"),
                   i.get("mvp"), i.get("first_customers"), i.get("revenue_model"),
                   json.dumps(i.get("pain_ids", [])),   # liste -> JSON metni
+                  i.get("cluster_size"), i.get("cluster_sources"), i.get("confidence"),
+                  json.dumps({k: i.get(k) for k in ("assumptions", "why_not", "evidence_urls")},
+                             ensure_ascii=False),   # Türkçe karakterler ş diye kaçmasın
                   i.get("s_problem"), i.get("s_pay"), i.get("s_edge"), i.get("s_build"),
                   i.get("score"), i.get("critique"), int(i.get("selected", False)), model))
 

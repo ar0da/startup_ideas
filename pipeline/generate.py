@@ -1,7 +1,12 @@
-"""Aşama 4: Acı noktalarından fikir üret -> eleştir -> en iyi 10'u seç.
+"""Aşama 4 (v3): Kümelerden DERİN fikir üret -> güçlü modelle eleştir -> sırala.
 
-Akış:  db (40 acı noktası) -> [ÜRETİCİ: 30 fikir] -> [ELEŞTİRMEN: 1-10 puan]
-       -> Python sıralar -> en iyi 10 selected=1 -> ideas tablosu
+Akış:  cluster.py (en güçlü 5 küme) -> her küme için ham post alıntıları
+       -> [ÜRETİCİ, ucuz model: küme başına 0-2 fikir + varsayım/deney/neden-yapma]
+       -> [ELEŞTİRMEN, güçlü model: 4 kriter x 1-5] -> Python toplar, sıralar -> ideas tablosu
+
+v1: 40 tek cümlelik acı noktası -> 30 fikir  => yüzeysel, hep "araç"
+v2: + dar niş, rakip, MVP                   => daha detaylı ama kalite aynı
+v3: tekrar eden problem KÜMELERİ + ham metin => kanıta dayalı, az ama derin
 
 Çalıştırma (proje klasöründen):  python -m pipeline.generate
 """
@@ -13,143 +18,167 @@ from dotenv import load_dotenv
 from openai import OpenAI, OpenAIError
 
 import db
+from pipeline.cluster import build_clusters
+from pipeline.extract import clean
 
 load_dotenv()
 client = OpenAI(api_key=os.getenv("EXCHANGE_API_KEY"), base_url=os.getenv("EXCHANGE_BASE_URL"))
 
-# Ana model + (varsa) yedek. Fallback .env'de yoksa liste tek elemanlı kalır.
-MODELS = [m for m in [os.getenv("EXCHANGE_MODEL"), os.getenv("EXCHANGE_FALLBACK_MODEL")] if m]
-MAX_RETRIES = 3
-N_IDEAS, N_SELECT = 30, 10
+# İki kademe: ucuz model üretir, güçlü model eleştirir. Eleştirmen ayarlı değilse üreticiyi kullan.
+GEN_MODELS = [m for m in [os.getenv("EXCHANGE_MODEL"), os.getenv("EXCHANGE_FALLBACK_MODEL")] if m]
+CRITIC_MODELS = [m for m in [os.getenv("EXCHANGE_CRITIC_MODEL"), os.getenv("EXCHANGE_MODEL")] if m]
 
-# Kullanıcı geri bildirimi (v1): "fikirler yüzeysel, hep bir araç, uygulanabilirlik düşük,
-# rekabet yüksek" -> dar niş, rakip + fark, iş türü çeşitliliği, somut ilk adımlar zorunlu.
-GENERATOR = f"""You are a startup idea generator. You receive real pain points collected from
-Hacker News and Reddit. Generate {N_IDEAS} DIFFERENT startup ideas based on them.
+MAX_RETRIES = 3
+N_CLUSTERS = 5        # en güçlü kaç küme
+POSTS_PER_CLUSTER = 8  # her kümeden kaç post alıntısı
+EXCERPT_CHARS = 500    # her posttan kaç karakter
+
+GENERATOR = """You are a startup analyst. You receive ONE cluster of real complaints collected
+from Reddit and Hacker News. Several different people describe related pains in their own words.
+
+Your job: find the COMMON underlying problem and propose 0-2 startup ideas that solve it.
 
 Rules:
-- Every idea must solve one or more of the given pain points. Reference them in pain_ids.
-- SKIP pain points that are temporary bugs (e.g. "after the latest update X broke") - the vendor
-  will fix them in weeks. Prefer recurring, structural problems.
-- NARROW NICHE: target a specific, reachable group, not a broad market.
-  Bad: "e-commerce sellers". Good: "handmade jewelry sellers on Etsy + Shopify doing 50-500 orders/month".
-- VARY the business type. Use a mix of: productized service, done-for-you service, marketplace,
-  data/report product, template/kit, community, browser extension, niche SaaS, API.
-  At most 1/3 of ideas may be SaaS tools.
-- FORBIDDEN generic patterns: "AI-powered platform", "dashboard that monitors X",
-  "all-in-one tool". If you can't say what makes it different, don't include the idea.
-- competitor: name the strongest EXISTING product/company solving this today.
-- edge: why that competitor fails THIS niche and what we do differently (concrete).
-- mvp: what a solo developer builds/does in the FIRST WEEK (no-code or manual is fine).
-- first_customers: exactly where to find the first 10 paying customers (specific subreddit,
-  community, directory, outreach method).
-- Write all text fields in TURKISH, 1-2 sentences each. Keep product/company names as they are.
+- Base everything ONLY on the given evidence. Do not pretend there is demand or willingness to
+  pay unless the posts show it. If the evidence is weak or the posts are about temporary bugs,
+  return fewer ideas (or an empty list) and set confidence to "low".
+- Read the raw posts carefully: workarounds people tried and why they failed are the best clues.
+- NARROW NICHE: a specific, reachable group. Not "small businesses".
+- No generic patterns ("AI-powered platform", "dashboard for X", "all-in-one tool").
+- competitor: strongest EXISTING product solving this today. edge: why it fails this niche.
+- mvp: what ONE developer can build/do in 1-2 weeks (manual / no-code is fine).
+- first_customers: exactly where to find the first 10 paying customers.
+- assumptions: the 3 RISKIEST assumptions, each with a cheap experiment (< 1 week, < $50).
+- why_not: the strongest honest reason NOT to build this.
+- evidence_post_ids: which post ids support this idea.
+- Write text fields in TURKISH (1-2 sentences). Keep product/company names as they are.
 
 Return JSON exactly in this shape:
-{{"ideas": [{{"name": "...", "business_type": "...", "audience": "...", "problem": "...",
+{"ideas": [{"name": "...", "business_type": "...", "audience": "...", "problem": "...",
 "solution": "...", "competitor": "...", "edge": "...", "mvp": "...", "first_customers": "...",
-"revenue_model": "...", "pain_ids": ["..."]}}]}}"""
+"revenue_model": "...", "assumptions": [{"assumption": "...", "experiment": "..."}],
+"why_not": "...", "confidence": "low|medium|high", "evidence_post_ids": ["..."]}]}"""
 
 CRITIC = """You are a harsh, experienced early-stage investor. Score each startup idea on
 4 criteria, each 1-5 (use the FULL range, 1 and 5 are allowed):
-- problem: Is the pain real, frequent and lasting? (1 = one-off bug or imagined, 5 = daily pain)
+- problem: Is the pain real, frequent and lasting? Consider how many people reported it.
+  (1 = one-off bug or imagined, 5 = many people, daily pain)
 - pay: Will this niche PAY for it? (1 = nobody pays, 5 = clear budget exists)
-- edge: Is it truly different from the named competitor? (1 = generic copy / "AI tool for X",
-  5 = competitor clearly can't serve this niche)
+- edge: Is it truly different from the named competitor? (1 = generic copy, 5 = competitor
+  clearly can't serve this niche)
 - build: Can ONE developer launch it in 1-2 months and reach the first customers as described?
-  (1 = needs big team/regulation/huge data, 5 = doable now)
-Penalize ideas based on advertisement posts or vague descriptions.
+Penalize ideas whose evidence is weak or that claim demand the evidence doesn't show.
 critique: one sentence in TURKISH naming the BIGGEST weakness.
 
 Return JSON exactly in this shape:
 {"scores": [{"index": 0, "problem": 3, "pay": 2, "edge": 4, "build": 5, "critique": "..."}]}"""
 
 
-def call_json(system, user, required_key):
-    """LLM'e sor, JSON cevabı çöz. Hata olursa tekrar dene, model çökerse yedeğe geç."""
-    for model in MODELS:
+def call_json(models, system, user, required_key, temperature):
+    """LLM'e sor, JSON cevabı çöz. Bozuk cevapta tekrar dene, API hatasında sıradaki modele geç."""
+    for model in models:
         for attempt in range(1, MAX_RETRIES + 1):
             try:
                 resp = client.chat.completions.create(
                     model=model,
                     messages=[{"role": "system", "content": system},
                               {"role": "user", "content": user}],
-                    response_format={"type": "json_object"},   # "geçerli JSON üret" (şema değil!)
-                    temperature=0.9 if required_key == "ideas" else 0.2,  # üretirken yaratıcı, eleştirirken tutarlı
+                    response_format={"type": "json_object"},
+                    temperature=temperature,
                 )
                 data = json.loads(resp.choices[0].message.content)
-                if required_key not in data:   # JSON geçerli ama beklediğimiz yapıda değil
+                if required_key not in data:
                     raise ValueError(f"'{required_key}' alanı yok")
                 u = resp.usage
-                print(f"   [{model}] token: {u.prompt_tokens} girdi + {u.completion_tokens} çıktı")
+                # Gizli "düşünme" token'ları: ekranda görünmez ama faturaya çıktı fiyatından yansır
+                details = getattr(u, "completion_tokens_details", None)
+                reasoning = getattr(details, "reasoning_tokens", None) if details else None
+                extra = f" (bunun {reasoning} tanesi gizli düşünme)" if reasoning else ""
+                print(f"   [{model}] token: {u.prompt_tokens} girdi + {u.completion_tokens} çıktı{extra}")
                 return data[required_key], model
             except (json.JSONDecodeError, ValueError) as e:
                 print(f"   ! [{model}] deneme {attempt}/{MAX_RETRIES}: bozuk cevap: {e}")
             except OpenAIError as e:
-                # API hatası (sağlayıcı çöktü, limit doldu...) -> bu modeli bırak, yedeğe geç
                 print(f"   ! [{model}] API hatası, sıradaki modele geçiliyor: {e}")
                 break
     raise RuntimeError("Hiçbir model geçerli cevap veremedi.")
 
 
+def cluster_brief(c):
+    """Bir kümeyi modele gidecek metne çevir: özet + her postun ham alıntısı."""
+    srcs = sorted(c["sources"])
+    lines = [f"CLUSTER: {len(c['members'])} posts from {len(srcs)} communities ({', '.join(srcs)})\n"]
+    for m in c["members"][:POSTS_PER_CLUSTER]:
+        excerpt = clean(m["text"])[:EXCERPT_CHARS] or "(no text)"
+        lines.append(f"--- post_id: {m['post_id']} | {m['source']}\n"
+                     f"Title: {m['title']}\nSummary: {m['problem']}\nRaw: {excerpt}\n")
+    return "\n".join(lines)
+
+
 def main():
     db.init_db()
-    pains = db.recent_pain_points(40)
-    print(f"{len(pains)} acı noktası girdi olarak kullanılacak.\n")
+    clusters = build_clusters()[:N_CLUSTERS]
+    print(f"En güçlü {len(clusters)} küme kullanılacak.\n")
 
-    # 1) ÜRET: acı noktalarını id'leriyle birlikte metin listesine çevir
-    pain_text = "\n".join(
-        f"[{p['post_id']}] ({p['source']}) {p['who_has_it']}: {p['problem']}" for p in pains)
-    print("1) Fikirler üretiliyor...")
-    ideas, model = call_json(GENERATOR, pain_text, "ideas")
-    print(f"   {len(ideas)} fikir geldi.\n")
+    # 1) ÜRET: her küme için ayrı çağrı -> model tek bir probleme odaklansın
+    ideas, gen_model = [], None
+    for n, c in enumerate(clusters, 1):
+        print(f"1.{n}) Küme ({len(c['members'])} post, {len(c['sources'])} kaynak): "
+              f"{c['members'][0]['problem'][:70]}...")
+        result, gen_model = call_json(GEN_MODELS, GENERATOR, cluster_brief(c), "ideas", 0.8)
+        url_of = {m["post_id"]: m["url"] for m in c["members"]}
+        for x in result:
+            x["cluster_size"] = len(c["members"])
+            x["cluster_sources"] = len(c["sources"])
+            x["pain_ids"] = x.get("evidence_post_ids", [])
+            x["evidence_urls"] = [url_of[p] for p in x["pain_ids"] if p in url_of]
+            ideas.append(x)
+        print(f"     -> {len(result)} fikir")
 
-    # 2) ELEŞTİR: fikirleri numaralandırıp ayrı bir çağrıyla puanlat
-    # Eleştirmen rakibi, farkı, MVP'yi ve ilk müşteri planını da görsün -> bunları da puanlayabilsin
+    if not ideas:
+        print("Hiç fikir çıkmadı (kanıtlar zayıf).")
+        return
+
+    # 2) ELEŞTİR: tüm fikirler tek çağrıda, güçlü modelle (karşılaştırarak puanlasın)
     ideas_text = "\n".join(
-        f"[{i}] {x.get('name')} ({x.get('business_type')}) | Kitle: {x.get('audience')} | "
-        f"Problem: {x.get('problem')} | Çözüm: {x.get('solution')} | "
-        f"Rakip: {x.get('competitor')} | Fark: {x.get('edge')} | MVP: {x.get('mvp')} | "
-        f"İlk müşteri: {x.get('first_customers')} | Gelir: {x.get('revenue_model')}"
+        f"[{i}] {x.get('name')} ({x.get('business_type')}) | Kanıt: {x['cluster_size']} post, "
+        f"{x['cluster_sources']} topluluk, güven: {x.get('confidence')} | Kitle: {x.get('audience')} | "
+        f"Problem: {x.get('problem')} | Çözüm: {x.get('solution')} | Rakip: {x.get('competitor')} | "
+        f"Fark: {x.get('edge')} | MVP: {x.get('mvp')} | İlk müşteri: {x.get('first_customers')} | "
+        f"Gelir: {x.get('revenue_model')} | Neden yapmamalı: {x.get('why_not')}"
         for i, x in enumerate(ideas))
-    print("2) Eleştirmen puanlıyor...")
-    scores, _ = call_json(CRITIC, ideas_text, "scores")
+    print(f"\n2) Eleştirmen {len(ideas)} fikri puanlıyor...")
+    scores, critic_model = call_json(CRITIC_MODELS, CRITIC, ideas_text, "scores", 0.2)
 
-    # Alt puanları index üzerinden fikirlere bağla; toplamı Python hesaplar (4-20)
     for s in scores:
         i = int(s.get("index", -1))
         if 0 <= i < len(ideas):
             x = ideas[i]
-            # int(): model bazen sayıyı "4" diye metin olarak yazar
             x["s_problem"], x["s_pay"] = int(s.get("problem", 0)), int(s.get("pay", 0))
             x["s_edge"], x["s_build"] = int(s.get("edge", 0)), int(s.get("build", 0))
             x["score"] = x["s_problem"] + x["s_pay"] + x["s_edge"] + x["s_build"]
             x["critique"] = s.get("critique")
 
-    # 3) SEÇ: sıralama işini Python yapar (bedava, her seferinde aynı sonuç)
+    # 3) SIRALA ve kaydet (artık az fikir var -> hepsi "selected")
     ranked = sorted(ideas, key=lambda x: x.get("score", 0), reverse=True)
-    for x in ranked[:N_SELECT]:
+    for x in ranked:
         x["selected"] = True
+    db.save_ideas(ranked, datetime.date.today().isoformat(), f"{gen_model} + {critic_model}")
 
-    today = datetime.date.today().isoformat()
-    db.save_ideas(ideas, today, model)
-
-    print(f"\nGünün en iyi {N_SELECT} fikri:\n")
-    for x in ranked[:N_SELECT]:
-        print(f"({x.get('score')}/20  P{x.get('s_problem')} Ö{x.get('s_pay')} "
-              f"F{x.get('s_edge')} Y{x.get('s_build')})  {x.get('name')}  [{x.get('business_type')}]")
+    print(f"\n{'=' * 70}\nGünün fikirleri (üretici: {gen_model}, eleştirmen: {critic_model})\n")
+    for x in ranked:
+        print(f"({x.get('score')}/20  P{x.get('s_problem')} Ö{x.get('s_pay')} F{x.get('s_edge')} "
+              f"Y{x.get('s_build')})  {x.get('name')}  [{x.get('business_type')}]")
+        print(f"   Kanıt   : {x['cluster_size']} post, {x['cluster_sources']} topluluk | güven: {x.get('confidence')}")
         print(f"   Kitle   : {x.get('audience')}")
+        print(f"   Problem : {x.get('problem')}")
         print(f"   Çözüm   : {x.get('solution')}")
         print(f"   Rakip   : {x.get('competitor')} -> Fark: {x.get('edge')}")
         print(f"   MVP     : {x.get('mvp')}")
-        print(f"   İlk 10  : {x.get('first_customers')}")
+        for a in (x.get("assumptions") or [])[:3]:
+            print(f"   Varsayım: {a.get('assumption')}  -> Deney: {a.get('experiment')}")
+        print(f"   Yapmama sebebi: {x.get('why_not')}")
         print(f"   Eleştiri: {x.get('critique')}\n")
-
-    # İş türü dağılımı: "hep araç" sorunu çözüldü mü?
-    types = {}
-    for x in ideas:
-        types[x.get("business_type")] = types.get(x.get("business_type"), 0) + 1
-    print(f"İş türü dağılımı ({len(ideas)} fikir):", types)
 
 
 if __name__ == "__main__":

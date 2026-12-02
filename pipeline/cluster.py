@@ -41,7 +41,7 @@ def load_points():
     with db.connect() as conn:
         rows = conn.execute("""
             SELECT pp.post_id, pp.problem, pp.who_has_it, pp.intensity, p.source, p.title,
-                   e.vector
+                   p.text, p.url, e.vector
             FROM pain_points pp
             JOIN posts p ON p.id = pp.post_id
             LEFT JOIN pain_embeddings e ON e.post_id = pp.post_id   -- yoksa vector = NULL
@@ -94,7 +94,8 @@ def cluster(points, threshold):
     return clusters
 
 
-def main(threshold):
+def build_clusters(threshold=0.80):
+    """Başka dosyalar (generate.py) bunu çağırır: sıralanmış küme listesi döndürür."""
     db.init_db()
     points = load_points()
     clusters = cluster(points, threshold)
@@ -103,6 +104,11 @@ def main(threshold):
     for c in clusters:
         c["sources"] = {m["source"] for m in c["members"]}
     clusters.sort(key=lambda c: (len(c["members"]), len(c["sources"])), reverse=True)
+    return clusters
+
+
+def main(threshold):
+    clusters = build_clusters(threshold)
 
     sizes = [len(c["members"]) for c in clusters]
     print(f"\nEşik {threshold}: {len(clusters)} küme | "

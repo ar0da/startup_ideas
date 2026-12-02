@@ -113,7 +113,11 @@ if __name__ == "__main__":
   - Kalibrasyon: 0.75 = konu kümeleri ("kara delik"), 0.86 = %80 tekil, **0.80 = problem alanları** ✓
   - Embedding'e sadece `problem` metni (who_has_it eklenince kitleye göre grupluyordu); crosspost tekrarları elenir
   - Not: nomic-embed-text Türkçe anlamıyor (TR/EN aynı cümle 0.58 = alakasız seviyesi)
-- [ ] En güçlü 5 küme için postların TAM metniyle derin fikir üret (30 yüzeysel yerine 5 derin)
+- [x] En güçlü 5 küme için postların ham metniyle derin fikir üret (`generate.py` v3)
+  - Üretici: deepseek-v4.1-flash (küme başına 0-2 fikir + 3 riskli varsayım/deney + neden yapmamalı + güven)
+  - Eleştirmen: kimi-k3.1-pro (`EXCHANGE_CRITIC_MODEL`) -> puanlar 9-15 arası yayıldı, eleştiriler bilgili
+  - Sonuç: kalite GERÇEKTEN arttı (ham metindeki detaylar fikre dönüşüyor)
+  - Maliyet: Flash ~$0.0005, Kimi ~$0.11/çalıştırma (gizli reasoning token'ları) -> üretim haftalık
 
 **Bitti sayılır:** Tek komutla o günün 10 fikri DB'ye yazılıyor.
 
