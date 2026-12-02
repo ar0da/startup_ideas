@@ -84,6 +84,26 @@ def init_db():
         """)
 
 
+def migrate():
+    """Var olan tablolara yeni sütun ekle (veriyi SİLMEDEN). Kaç kez çalışsa da güvenli."""
+    with connect() as conn:
+        # PRAGMA table_info: tablonun sütun listesini verir -> sütun zaten var mı bak
+        cols = [r["name"] for r in conn.execute("PRAGMA table_info(ideas)")]
+        if "tg_message_id" not in cols:
+            conn.execute("ALTER TABLE ideas ADD COLUMN tg_message_id INTEGER")
+            print("Migration: ideas.tg_message_id eklendi")
+
+        # Aşama 5: Telegram'dan gelen puan ve yorumlar (fikir başına tek satır; yeni puan eskisini ezer)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS feedback (
+                idea_id    INTEGER PRIMARY KEY REFERENCES ideas(id),
+                rating     INTEGER,     -- 1-5 (butonla)
+                comment    TEXT,        -- mesaja reply olarak yazılan yorum
+                updated_at INTEGER
+            )
+        """)
+
+
 def save_posts(posts):
     now = int(time.time())
     with connect() as conn:   # "with": blok bitince otomatik commit eder
@@ -123,6 +143,9 @@ def unanalyzed_posts(limit=None, source=None):
         SELECT p.* FROM posts p
         LEFT JOIN pain_points pp ON pp.post_id = p.id
         WHERE pp.post_id IS NULL AND p.source LIKE ?
+          -- HN filtresi (ölçüldü): Ask HN / 10+ yorum %10 verim, diğer HN postları %1.7.
+          -- Düşük verimlileri hiç analiz etme -> günlük süre ~yarıya iner.
+          AND (p.source != 'hn' OR p.is_ask = 1 OR p.num_comments >= 10)
         ORDER BY p.is_ask DESC, p.num_comments DESC
     """
     if limit:

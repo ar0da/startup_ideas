@@ -77,7 +77,8 @@ def load_points():
 
 
 def cluster(points, threshold):
-    """Açgözlü kümeleme: sırayla gez, en yakın merkez eşiği geçiyorsa oraya, yoksa yeni küme."""
+    """Lider kümeleme: sırayla gez, en yakın çekirdeğe benzerlik eşiği geçiyorsa oraya, yoksa
+    bu nokta yeni bir kümenin çekirdeği olur."""
     clusters = []   # her küme: {"members": [...], "center": [...]}
     # Şiddetli olanlardan başla -> güçlü problemler küme "çekirdeği" olsun
     for p in sorted(points, key=lambda p: -p["intensity"]):
@@ -88,7 +89,9 @@ def cluster(points, threshold):
                 best, best_sim = c, sim
         if best is not None and best_sim >= threshold:
             best["members"].append(p)
-            best["center"] = mean([m["vector"] for m in best["members"]])   # merkezi güncelle
+            # Merkezi GÜNCELLEMİYORUZ (leader clustering): merkez = ilk üye (çekirdek) kalır.
+            # Ortalama alınca veri büyüdükçe merkez genelleşip her şeyi çekiyordu ("kara delik":
+            # 309 noktada 42'lik karışık kümeler). Sabit çekirdek -> küme konusundan sapamaz.
         else:
             clusters.append({"members": [p], "center": p["vector"]})
     return clusters

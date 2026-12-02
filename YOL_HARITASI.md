@@ -117,7 +117,8 @@ if __name__ == "__main__":
   - Üretici: deepseek-v4.1-flash (küme başına 0-2 fikir + 3 riskli varsayım/deney + neden yapmamalı + güven)
   - Eleştirmen: kimi-k3.1-pro (`EXCHANGE_CRITIC_MODEL`) -> puanlar 9-15 arası yayıldı, eleştiriler bilgili
   - Sonuç: kalite GERÇEKTEN arttı (ham metindeki detaylar fikre dönüşüyor)
-  - Maliyet: Flash ~$0.0005, Kimi ~$0.11/çalıştırma (gizli reasoning token'ları) -> üretim haftalık
+  - Maliyet: Flash ~$0.0005 + Kimi ~$0.011 = ~$0.012/çalıştırma -> her gün bile ~$0.35/ay
+  - Üretim şimdilik haftalık: sebep para değil, tekrar engeli (Aşama 6) yokken her gün benzer fikirler gelir
 
 **Bitti sayılır:** Tek komutla o günün 10 fikri DB'ye yazılıyor.
 
@@ -126,10 +127,12 @@ if __name__ == "__main__":
 ## Aşama 5 — Telegram botu
 **Öğreneceğim:** Bot API, kullanıcıdan veri almak
 
-- [ ] @BotFather'dan bot oluştur, token'ı `.env`'e koy
-- [ ] 10 fikri tek tek mesaj olarak gönder, her mesajın altında 1-5 butonları olsun
-- [ ] Butona basınca puanı `feedback` tablosuna yaz
-- [ ] Mesaja cevap (reply) olarak yazılan yorumu da kaydet
+- [x] @BotFather'dan bot oluştur, token'ı `.env`'e koy (`telegram_setup.py` ile chat_id bulundu)
+- [x] Fikirleri tek tek mesaj olarak gönder, her mesajın altında 1-5 butonları olsun (`bot.py send`)
+- [x] Butona basınca puanı `feedback` tablosuna yaz (`bot.py listen`, long polling)
+- [x] Mesaja cevap (reply) olarak yazılan yorumu da kaydet (`ideas.tg_message_id` -> ALTER TABLE migration)
+  - Hata dersi: "zehirli mesaj" -> offset işlemeden ÖNCE ilerletilir (at-most-once)
+  - İlk bulgu: eleştirmenin 1. sıradaki fikri (15/20) benden 1/5 aldı -> Aşama 6'nın sebebi
 
 **Bitti sayılır:** Telefondan puan verince DB'de görünüyor.
 
@@ -152,6 +155,9 @@ if __name__ == "__main__":
 **Öğreneceğim:** Zamanlama, loglama, hata yönetimi
 
 - [ ] `run_daily.py`: topla -> özetle -> üret -> gönder
+  - Kısmen: topla -> extract -> embedding hazır (Tee log, adım bazlı hata izolasyonu). Üret+gönder haftalık/elle.
+  - HN filtresi: sadece Ask HN / 10+ yorum (ölçüm: %10 verim vs diğerleri %1.7)
+  - Kümeleme leader'a çevrildi: 309 noktada ortalama merkez yine "kara delik" yaptı
 - [ ] Windows Görev Zamanlayıcı: her gün 04:00 (gerekirse "uyandırma zamanlayıcısı" aç)
 - [ ] Log dosyası + hata olursa Telegram'dan bana uyarı
 - [ ] Ek kaynaklar: Reddit RSS (`r/SaaS/.rss` vb.), Product Hunt RSS, GitHub Trending
