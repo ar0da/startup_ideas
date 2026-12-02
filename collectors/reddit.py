@@ -11,7 +11,18 @@ import requests
 
 # İnsanların işleriyle ilgili dert anlattığı subreddit'ler (istediğin gibi değiştir)
 # (r/freelance çıkarıldı: postların hepsi moderatörce silinmiş "[removed]" geliyordu)
-SUBREDDITS = ["smallbusiness", "SaaS", "ecommerce", "Entrepreneur", "sysadmin"]
+# (r/restaurateur denendi: günde ~1 post, eklenmedi)
+TRACKS = {
+    # İş dünyası: kendi iş akışı ve BÜTÇESİ olan insanlar
+    "b2b": ["smallbusiness", "SaaS", "ecommerce", "Entrepreneur", "sysadmin",
+            "Accounting", "Bookkeeping", "Teachers", "sales", "Construction",
+            "realtors", "PropertyManagement", "msp"],
+    # Tüketici / app: günlük hayat dertleri + açık "keşke şöyle bir app olsa" talepleri
+    "app": ["ADHD", "personalfinance", "getdisciplined", "studying", "productivity",
+            "AppIdeas", "SomebodyMakeThis"],
+}
+SUBREDDITS = [s for subs in TRACKS.values() for s in subs]
+MAX_PER_SUB = 40   # günde subreddit başına en fazla: kalabalık topluluklar kümeleri domine etmesin
 MAX_RETRIES = 3
 MAX_PAGES = 5   # sonsuz döngüye karşı güvenlik: en fazla 500 post / subreddit
 
@@ -71,7 +82,9 @@ def fetch_subreddit(sub, hours=24):
             "is_ask": True,                            # sadece metin postları kaldı = derdini anlatan biri
             "created_at": int(d["created_utc"]),
         })
-    return posts
+    # Dengeleme: en çok tartışılan (yorum) MAX_PER_SUB post. r/SaaS tek başına %33'tü -> tekrarlamasın.
+    posts.sort(key=lambda p: p["num_comments"], reverse=True)
+    return posts[:MAX_PER_SUB]
 
 
 def fetch_posts():

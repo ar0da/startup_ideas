@@ -186,7 +186,15 @@ def listen():
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8")
+    if sys.stdout is None:
+        # pythonw.exe (Görev Zamanlayıcı, penceresiz): ekran yok -> çıktıyı log dosyasına yönlendir.
+        # Çalışma klasörünü de sabitle (data.db ve .env yanlış yerde aranmasın).
+        os.chdir(os.path.dirname(os.path.abspath(__file__)))
+        os.makedirs("logs", exist_ok=True)
+        sys.stdout = sys.stderr = open(os.path.join("logs", "bot.log"), "a", encoding="utf-8",
+                                       buffering=1)   # buffering=1: her satırı hemen yaz
+    else:
+        sys.stdout.reconfigure(encoding="utf-8")
     db.init_db()
     db.migrate()
     mode = sys.argv[1] if len(sys.argv) > 1 else ""

@@ -180,7 +180,9 @@ def main():
     for n, c in enumerate(clusters, 1):
         print(f"1.{n}) Küme ({len(c['members'])} post, {len(c['sources'])} kaynak): "
               f"{c['members'][0]['problem'][:70]}...")
-        result, gen_model = call_json(GEN_MODELS, GENERATOR, cluster_brief(c), "ideas", 0.8)
+        # Dil talimatını mesajın SONUNA da ekle: uzun prompt'ta baştaki kuralı unutup İngilizce yazıyordu
+        brief = cluster_brief(c) + "\n\nREMINDER: write all text fields in TURKISH."
+        result, gen_model = call_json(GEN_MODELS, GENERATOR, brief, "ideas", 0.8)
         url_of = {m["post_id"]: m["url"] for m in c["members"]}
         for x in result:
             x["cluster_size"] = len(c["members"])

@@ -1,10 +1,10 @@
-"""Günlük otomatik akış: topla -> acı noktası çıkar -> embedding hesapla. (Hepsi yerel, bedava.)
+"""Otomatik akış (Windows Görev Zamanlayıcı çalıştırır, kurulum: setup_tasks.ps1).
 
-Fikir üretimi (generate) burada YOK: maliyet sorun değil (~$0.012), ama tekrar engeli (Aşama 6)
-olmadan her gün aynı kümelerden benzer fikirler gelir -> şimdilik haftada bir elle çalıştırılır.
+  python run_daily.py        -> her gece: topla -> extract -> sınıflandır -> embedding (yerel, bedava)
+  python run_daily.py ideas  -> 3 günde bir: fikir üret + Telegram'a gönder (~1 cent)
 
-Windows Görev Zamanlayıcı her gece çalıştırır. Ekranı izleyen olmadığı için
-her şey logs/daily.log dosyasına da yazılır.
+Fikirler 3 günde bir: her gün üretilirse aynı kümelerden benzer fikirler gelir (tekrar engeli yok).
+Ekranı izleyen olmadığı için her şey logs/daily.log dosyasına da yazılır.
 """
 import datetime
 import os
@@ -27,12 +27,15 @@ class Tee:
 
     def write(self, text):
         for s in self.streams:
+            if s is None:
+                continue   # pythonw.exe (penceresiz) ile çalışınca ekran yok: sadece dosyaya yaz
             s.write(text)
             s.flush()   # hemen diske yaz: program çökerse son satırlar kaybolmasın
 
     def flush(self):
         for s in self.streams:
-            s.flush()
+            if s is not None:
+                s.flush()
 
 
 def step(name, func):
@@ -73,18 +76,38 @@ def embed_all():
     cluster.load_points()   # embedding'i eksik olanları hesaplar ve önbelleğe yazar
 
 
+def generate_ideas():
+    from pipeline import generate
+    generate.main()
+
+
+def send_ideas():
+    import bot
+    bot.send()
+
+
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8")
+    # python run_daily.py        -> günlük veri akışı (her gece)
+    # python run_daily.py ideas  -> fikir üret + Telegram'a gönder (3 günde bir, ~1 cent)
+    if sys.__stdout__ is not None:
+        sys.stdout.reconfigure(encoding="utf-8")
     log_file = open(LOG_PATH, "a", encoding="utf-8")   # "a" = append: eski logları silme
     sys.stdout = sys.stderr = Tee(sys.__stdout__, log_file)
 
-    print(f"\n{'=' * 60}\nGünlük çalışma: {datetime.datetime.now():%Y-%m-%d %H:%M}")
-    results = [
-        step("Toplama", collect),
-        step("Acı noktası çıkarma", extract_all),
-        step("Tür sınıflandırma", classify_all),
-        step("Embedding", embed_all),
-    ]
+    mode = sys.argv[1] if len(sys.argv) > 1 else "daily"
+    print(f"\n{'=' * 60}\n{mode} çalışma: {datetime.datetime.now():%Y-%m-%d %H:%M}")
+    if mode == "ideas":
+        results = [
+            step("Fikir üretimi", generate_ideas),
+            step("Telegram'a gönderme", send_ideas),
+        ]
+    else:
+        results = [
+            step("Toplama", collect),
+            step("Acı noktası çıkarma", extract_all),
+            step("Tür sınıflandırma", classify_all),
+            step("Embedding", embed_all),
+        ]
     ok = all(results)
     print(f"\nBitti: {'HEPSİ BAŞARILI' if ok else 'BAZI ADIMLAR HATALI'}")
     log_file.close()
