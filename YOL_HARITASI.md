@@ -174,6 +174,7 @@ if __name__ == "__main__":
 - [ ] **3 günlük test (2026-12-06):** subreddit karnesi (post sayısı, tool %, kümeye katkı) -> zayıfları at
 - [ ] App ve crypto hatlarına özel eleştirmen kriterleri + `--track` + Telegram etiketi
 - [ ] `data.db` yedeği (OneDrive) — tek kopya bu bilgisayarda
+- [ ] Hackathon modu: `hackathon.py "<tema>"` -> temaya embedding araması + hackathon eleştirmeni (48 saat, blockchain gerekli mi, demo, sponsor uyumu) + web3 geliştirici kaynakları (Solana StackExchange, GitHub issues)
 - [ ] Log dosyası + hata olursa Telegram'dan bana uyarı
 - [ ] Ek kaynaklar: Reddit RSS (`r/SaaS/.rss` vb.), Product Hunt RSS, GitHub Trending
 
