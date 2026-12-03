@@ -94,6 +94,14 @@ if __name__ == "__main__":
     log_file = open(LOG_PATH, "a", encoding="utf-8")   # "a" = append: eski logları silme
     sys.stdout = sys.stderr = Tee(sys.__stdout__, log_file)
 
+    # Uyku engeli: bu laptop "Modern Standby" kullanıyor. Uyandırma zamanlayıcısı makineyi uyandırıyor
+    # ama Windows ~1 dk sonra tekrar uyutuyor -> 2026-12-03'te toplama ortasında donup 4 saat sonra
+    # süre sınırından öldürüldü. SetThreadExecutionState: "ben çalışırken sistemi uyutma" (ekran kapanabilir).
+    if os.name == "nt":
+        import ctypes
+        ES_CONTINUOUS, ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
+        ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)
+
     mode = sys.argv[1] if len(sys.argv) > 1 else "daily"
     print(f"\n{'=' * 60}\n{mode} çalışma: {datetime.datetime.now():%Y-%m-%d %H:%M}")
     if mode == "ideas":
