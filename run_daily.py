@@ -118,5 +118,8 @@ if __name__ == "__main__":
         ]
     ok = all(results)
     print(f"\nBitti: {'HEPSİ BAŞARILI' if ok else 'BAZI ADIMLAR HATALI'}")
+    # Önce stdout'u geri al, SONRA dosyayı kapat. Yoksa Python kapanırken kapalı dosyaya flush
+    # etmeye çalışıp çıkış kodunu 120 yapıyor (iş başarılı olsa bile Zamanlayıcı "hata" görür).
+    sys.stdout = sys.stderr = sys.__stdout__
     log_file.close()
     sys.exit(0 if ok else 1)   # çıkış kodu: Görev Zamanlayıcı "son çalışma sonucu"nda gösterir
