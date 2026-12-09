@@ -175,6 +175,7 @@ if __name__ == "__main__":
   - `karne.py` -> `karne.csv`; 6 subreddit atıldı (93 kaldı: b2b 47 / app 32 / crypto 14)
   - Düşük dert oranlı kalabalıklar (Bitcoin, CryptoCurrency, gardening...) bilinçli tutuldu
 - [ ] Arctic Shift 422 hataları: 2026-12-07'de 9 subreddit'ten hiç veri gelmedi (3 deneme de başarısız)
+  - Düzeltme (2026-12-09): artan bekleme 5/15/45 sn + düşenlere 60 sn sonra ikinci tur + hata gövdesi loglanıyor. Gece logunda doğrula, sonra işaretle.
 - [ ] App ve crypto hatlarına özel eleştirmen kriterleri + `--track` + Telegram etiketi
 - [ ] `data.db` yedeği (OneDrive) — tek kopya bu bilgisayarda
 - [ ] Hackathon modu: `hackathon.py "<tema>"` -> temaya embedding araması + hackathon eleştirmeni (48 saat, blockchain gerekli mi, demo, sponsor uyumu) + web3 geliştirici kaynakları (Solana StackExchange, GitHub issues)

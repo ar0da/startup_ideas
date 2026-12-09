@@ -45,7 +45,8 @@ SUBREDDITS = [s for subs in TRACKS.values() for s in subs]
 # Günde subreddit başına en fazla: kalabalıklar domine etmesin + gece extract süresi
 # (~3.8 sn/post, 100 subreddit x 20 = en fazla ~2000 post ama çoğu daha az -> ~1-1.5 saat)
 MAX_PER_SUB = 20
-MAX_RETRIES = 3
+MAX_RETRIES = 4   # 3 bekleme: 5 + 15 + 45 sn
+RETRY_PAUSE = 60  # ilk turda düşenler için, liste bitince bu kadar bekleyip ikinci tur
 MAX_PAGES = 5   # sonsuz döngüye karşı güvenlik: en fazla 500 post / subreddit
 
 URL = "https://arctic-shift.photon-reddit.com/api/posts/search"
@@ -55,7 +56,9 @@ SKIP_TEXTS = {"", "[removed]", "[deleted]"}   # silinmiş ya da metinsiz postlar
 
 
 def get_page(params):
-    # Ücretsiz servis bazen geçici hata veriyor (422, 5xx) -> birkaç kez dene
+    # Ücretsiz servis gece yoğunken geçici hata veriyor (422, 429, 5xx) -> birkaç kez dene.
+    # Bekleme her seferinde 3 katına çıkar (5, 15, 45 sn): "exponential backoff".
+    # Yoğun sunucuya hemen tekrar sormak yerine ona toparlanma süresi veriyoruz.
     for attempt in range(1, MAX_RETRIES + 1):
         try:
             r = requests.get(URL, params=params, headers=HEADERS, timeout=30)
@@ -64,8 +67,13 @@ def get_page(params):
         except requests.RequestException as e:
             if attempt == MAX_RETRIES:
                 raise   # son deneme de olmadı -> hatayı yukarı (fetch_posts'a) ilet
-            print(f"   ! deneme {attempt}/{MAX_RETRIES} başarısız, tekrar: {e}")
-            time.sleep(3)
+            # Sunucunun hata gövdesi neden reddettiğini söyler (ör. "timeout") -> loga yaz
+            body = e.response.text[:150].strip() if e.response is not None else ""
+            wait = 5 * 3 ** (attempt - 1)
+            print(f"   ! deneme {attempt}/{MAX_RETRIES} başarısız ({e.__class__.__name__}"
+                  f"{', ' + str(e.response.status_code) if e.response is not None else ''}): "
+                  f"{body or e} -> {wait} sn bekle")
+            time.sleep(wait)
 
 
 def fetch_subreddit(sub, hours=24):
@@ -110,7 +118,7 @@ def fetch_subreddit(sub, hours=24):
 
 
 def fetch_posts():
-    all_posts = []
+    all_posts, failed = [], []
     for sub in SUBREDDITS:
         try:
             posts = fetch_subreddit(sub)
@@ -119,7 +127,25 @@ def fetch_posts():
         except requests.RequestException as e:
             # Bir subreddit hata verirse diğerlerine devam et, program durmasın
             print(f"r/{sub}: HATA -> {e}")
+            failed.append(sub)
         time.sleep(1)   # servisi yormamak için istekler arası bekle (rate limit)
+
+    # İkinci tur: düşenleri sona bırak -> sunucu bu arada toparlanmış olabilir
+    if failed:
+        print(f"\n{len(failed)} subreddit düştü, {RETRY_PAUSE} sn sonra ikinci tur: {', '.join(failed)}")
+        time.sleep(RETRY_PAUSE)
+        still_failed = []
+        for sub in failed:
+            try:
+                posts = fetch_subreddit(sub)
+                print(f"r/{sub}: {len(posts)} metin postu (ikinci tur)")
+                all_posts += posts
+            except requests.RequestException as e:
+                print(f"r/{sub}: HATA (ikinci tur) -> {e}")
+                still_failed.append(sub)
+            time.sleep(1)
+        if still_failed:
+            print(f"UYARI: veri gelmeyen subreddit'ler: {', '.join(still_failed)}")
     return all_posts
 
 
