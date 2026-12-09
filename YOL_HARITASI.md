@@ -171,7 +171,10 @@ if __name__ == "__main__":
   - Uyandırma sadece prizdeyken açık (pilde kapalı, bilerek)
 - [x] Kaynaklar 99 subreddit'e çıktı (b2b 51 / app 32 / crypto 16), subreddit başına günde max 20 post
   - Adaylar `check_sub.py` ile ölçüldü (günde >= ~3 metin postu)
-- [ ] **3 günlük test (2026-12-06):** subreddit karnesi (post sayısı, tool %, kümeye katkı) -> zayıfları at
+- [x] **3 günlük test (2026-12-06):** subreddit karnesi (post sayısı, tool %, kümeye katkı) -> zayıfları at
+  - `karne.py` -> `karne.csv`; 6 subreddit atıldı (93 kaldı: b2b 47 / app 32 / crypto 14)
+  - Düşük dert oranlı kalabalıklar (Bitcoin, CryptoCurrency, gardening...) bilinçli tutuldu
+- [ ] Arctic Shift 422 hataları: 2026-12-07'de 9 subreddit'ten hiç veri gelmedi (3 deneme de başarısız)
 - [ ] App ve crypto hatlarına özel eleştirmen kriterleri + `--track` + Telegram etiketi
 - [ ] `data.db` yedeği (OneDrive) — tek kopya bu bilgisayarda
 - [ ] Hackathon modu: `hackathon.py "<tema>"` -> temaya embedding araması + hackathon eleştirmeni (48 saat, blockchain gerekli mi, demo, sponsor uyumu) + web3 geliştirici kaynakları (Solana StackExchange, GitHub issues)

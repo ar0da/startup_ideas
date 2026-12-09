@@ -15,14 +15,17 @@ import requests
 #  freelanceWriters, agency, ExperiencedDevs, ethdev, ethereum, web3, NFT, ethstaker...)
 # 3 günlük deneme listesi (2026-12-03): hepsi günde >= ~3 metin postu ölçüldü (check_sub.py).
 # Sonra fikir/tool oranı yüksek olanlar kalır, gerisi atılır.
+# Karne (2026-12-08, karne.py) sonrası atıldı: Entrepreneur (günde <1 post), supplychain, Chefit,
+#  PPC, Trezor, cryptotax (kümeye 0 katkı). Düşük dert oranlı ama kalabalık olanlar (Bitcoin,
+#  CryptoCurrency, gardening, cats...) bilinçli olarak tutuldu: nadir ama değerli bilgi yakalayabilir.
 TRACKS = {
     # İş dünyası: kendi iş akışı ve BÜTÇESİ olan insanlar (meslekler + kurucular)
-    "b2b": ["smallbusiness", "SaaS", "ecommerce", "Entrepreneur", "sysadmin", "msp",
+    "b2b": ["smallbusiness", "SaaS", "ecommerce", "sysadmin", "msp",
             "Accounting", "Bookkeeping", "sales", "realtors", "PropertyManagement", "landlord",
-            "Construction", "HVAC", "electricians", "Plumbing", "Truckers", "supplychain",
+            "Construction", "HVAC", "electricians", "Plumbing", "Truckers", 
             "Dentistry", "nursing", "physicaltherapy", "pharmacy", "medicine", "Residency",
-            "Insurance", "paralegal", "KitchenConfidential", "Chefit", "restaurantowners",
-            "photography", "videography", "PPC", "SEO", "socialmedia", "recruiting",
+            "Insurance", "paralegal", "KitchenConfidential", "restaurantowners",
+            "photography", "videography", "SEO", "socialmedia", "recruiting",
             "humanresources", "ProductManagement", "nonprofit", "etsy", "FulfillmentByAmazon",
             "shopify", "Teachers", "teaching", "Professors", "GradSchool", "PhD",
             "devops", "webdev", "LocalLLaMA", "AI_Agents", "ChatGPTPro"],
@@ -35,8 +38,8 @@ TRACKS = {
             "3Dprinting", "boardgames"],
     # Kripto: kullanıcı dertleri (cüzdan, borsa, vergi, güvenlik) + trader araçları
     "crypto": ["CryptoCurrency", "Bitcoin", "solana", "defi", "CryptoMarkets", "BitcoinBeginners",
-               "CryptoHelp", "CryptoTechnology", "Metamask", "ledgerwallet", "Trezor", "Coinbase",
-               "binance", "cryptotax", "Daytrading", "algotrading"],
+               "CryptoHelp", "CryptoTechnology", "Metamask", "ledgerwallet", "Coinbase",
+               "binance", "Daytrading", "algotrading"],
 }
 SUBREDDITS = [s for subs in TRACKS.values() for s in subs]
 # Günde subreddit başına en fazla: kalabalıklar domine etmesin + gece extract süresi
