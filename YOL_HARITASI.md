@@ -174,7 +174,7 @@ if __name__ == "__main__":
 - [x] **3 günlük test (2026-12-06):** subreddit karnesi (post sayısı, tool %, kümeye katkı) -> zayıfları at
   - `karne.py` -> `karne.csv`; 6 subreddit atıldı (93 kaldı: b2b 47 / app 32 / crypto 14)
   - Düşük dert oranlı kalabalıklar (Bitcoin, CryptoCurrency, gardening...) bilinçli tutuldu
-- [ ] Arctic Shift 422 hataları: 2026-12-07'de 9 subreddit'ten hiç veri gelmedi (3 deneme de başarısız)
+- [x] Arctic Shift 422 hataları: 2026-12-07'de 9 subreddit'ten hiç veri gelmedi. Düzeltme (959e8b5) 2026-12-14'te doğrulandı: 107 deneme 422 aldı, 4 sub ikinci turda kurtarıldı, veri gelmeyen sub yok.
   - Düzeltme (2026-12-09): artan bekleme 5/15/45 sn + düşenlere 60 sn sonra ikinci tur + hata gövdesi loglanıyor. Gece logunda doğrula, sonra işaretle.
 - [ ] App ve crypto hatlarına özel eleştirmen kriterleri + `--track` + Telegram etiketi
 - [ ] `data.db` yedeği (OneDrive) — tek kopya bu bilgisayarda
